@@ -214,9 +214,15 @@ planner and sink support, one table and migration, with every ingestion guarante
 strict validation, one transaction per apply, idempotent replay, quarantine, freshness). Fixture tests only; no live
 apply. Then: completeness check vs box scores (read-only), read-only preview, apply only with explicit approval.
 
-### T-504 Season-totals completeness check — `ready` (after T-503)
+### T-504 Season-totals completeness check — `in-review` (result needs an owner decision)
 Read-only tool: for two level-seasons, fetch box scores (not stored) and compare per-player sums of PA/BF, K, BB, HR
 with the season totals; report any disagreement. Any mismatch stops the historical load (D-030).
+Done: `scripts/season-totals-check.ts` and `src/ingestion/season-totals-check.ts`, with unit tests. Ran on 2014 High-A
+and 2023 Double-A, result in `docs/reports/season-totals-completeness-2026.md`: status stop-the-load.
+- 2014: every difference is explained by box-score games the adapter holds back.
+- 2023: one plate appearance remains unexplained.
+- Owner decides: accept a reconciliation rule, keep zero tolerance, or check more level-seasons. The migration,
+  previews and apply wait on that decision.
 ### T-502 In-season automatic refresh — `needs-approval` (Vercel deploy hook + scheduler secret)
 ### T-601 Data licensing — `blocked` (legal decision; hard launch blocker)
 ### T-602 Privacy notice + retention, error monitoring, production verification — `blocked` on T-601

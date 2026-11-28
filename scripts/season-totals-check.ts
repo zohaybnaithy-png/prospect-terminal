@@ -35,7 +35,7 @@ export async function runCheck(
   const sums = emptyBoxSums();
   for (const chunk of seasonChunks(season)) {
     beginStage("check:boxscores", { season, level, from: chunk.from });
-    const source = new MilbStatsApiSource({ season, levels: [level], mode: "games", ...chunk }, { ...deps, knownPlayers: everyone });
+    const source = new MilbStatsApiSource({ season, levels: [level], mode: "games", includeInactiveTeams: true, ...chunk }, { ...deps, knownPlayers: everyone });
     addBoxBatch(sums, source.normalize(await source.load()));
   }
   beginStage("check:season-totals", { season, level });
@@ -43,14 +43,17 @@ export async function runCheck(
   return compareSeasonTotals(sums, totals.normalize(await totals.load()), level, season);
 }
 
+const CAP = 1000;
 const brief = (r: CheckResult) => ({
   ...r,
-  mismatches: r.mismatches.slice(0, 50),
   mismatchCount: r.mismatches.length,
-  missingFromTotals: r.missingFromTotals.slice(0, 50),
-  missingFromBoxScores: r.missingFromBoxScores.slice(0, 50),
-  boxIssues: r.boxIssues.slice(0, 50),
-  totalsIssues: r.totalsIssues.slice(0, 50),
+  mismatchPlayers: new Set(r.mismatches.map((m) => `${m.group}:${m.player}`)).size,
+  mismatches: r.mismatches.slice(0, CAP),
+  missingFromTotals: r.missingFromTotals.slice(0, CAP),
+  missingFromBoxScores: r.missingFromBoxScores.slice(0, CAP),
+  boxIssueCount: r.boxIssues.length,
+  boxIssues: r.boxIssues.slice(0, CAP),
+  totalsIssues: r.totalsIssues.slice(0, CAP),
 });
 
 async function main() {

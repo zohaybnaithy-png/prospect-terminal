@@ -28,6 +28,12 @@ export interface MilbOptions {
   knownComplete?: number[];
   /** … unless their official date is within this many days of the capture date (default 3). */
   refetchWindowDays?: number;
+  /**
+   * Keep teams the provider now marks inactive. The teams endpoint reports today's status even for a past season, so
+   * clubs since renamed or relocated (e.g. 2014 Charlotte Stone Crabs) look inactive there. Historical verification
+   * only (T-504); the default keeps the current-season behavior.
+   */
+  includeInactiveTeams?: boolean;
   concurrency?: number;
   baseUrl?: string;
   recordDir?: string;
@@ -47,6 +53,7 @@ export function validateMilbOptions(options: MilbOptions): MilbOptions {
       gameTypes: z.array(z.enum(MILB_GAME_TYPES)).min(1).optional(),
       knownComplete: z.array(z.number().int().positive()).optional(),
       refetchWindowDays: z.number().int().min(0).max(60).optional(),
+      includeInactiveTeams: z.boolean().optional(),
       concurrency: z.number().int().min(1).max(8).optional(),
       baseUrl: z.url().optional(),
       recordDir: z.string().min(1).optional(),

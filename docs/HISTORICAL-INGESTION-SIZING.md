@@ -98,5 +98,9 @@ read -rs "DATABASE_URL?Neon test branch URL (read-only role is fine): " && expor
 - Offline check against the live API (no database): MiLB 2014 → 4,058 batting and 3,720 pitching rows, 5,149 players,
   0 issues; MLB 2018 → 1,270 and 799 rows, 0 issues; repeat captures hash identically.
 
-Next, each reported before the next: the completeness check (T-504), the migration on the Neon test branch, a
+Completeness check (T-504): `scripts/season-totals-check.ts`, result in
+`docs/reports/season-totals-completeness-2026.md`. It stopped on one unexplained plate appearance; an owner decision
+is needed before anything else.
+
+Next, each reported before the next: the completeness decision, the migration on the Neon test branch, a
 read-only preview of every season, and the apply only with explicit owner approval.
