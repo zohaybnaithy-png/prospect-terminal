@@ -1,0 +1,93 @@
+/** Season-totals completeness check (D-030, T-504): comparison logic. Fictional data only, no network. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { IngestionRecord, NormalizedBatch } from "../src/ingestion/contracts";
+import { addBoxBatch, compareSeasonTotals, emptyBoxSums, seasonChunks } from "../src/ingestion/season-totals-check";
+import { parseChecks } from "./season-totals-check";
+
+const bat = (pa: number, k: number, bb: number, hr: number) => ({
+  plateAppearances: pa, atBats: pa - bb, hits: hr, doubles: 0, triples: 0, homeRuns: hr, walks: bb, strikeouts: k,
+  hitByPitch: 0, sacrificeFlies: 0, stolenBases: 0,
+});
+const pit = (bf: number, k: number, bb: number, hr: number) => ({
+  outsRecorded: bf - bb - hr, battersFaced: bf, hitsAllowed: hr, earnedRuns: hr, walks: bb, strikeouts: k, homeRunsAllowed: hr,
+});
+const game = (id: string, status = "final") =>
+  ({ kind: "game", externalId: id, season: "milb-2014", homeTeam: "1", awayTeam: "2", startsAt: "2014-05-01T18:00:00Z", status }) as IngestionRecord;
+const bLine = (g: string, player: string, s: ReturnType<typeof bat>) =>
+  ({ kind: "battingGame", key: `${g}:${player}`, player, team: "1", game: g, stats: s }) as IngestionRecord;
+const pLine = (g: string, player: string, s: ReturnType<typeof pit>) =>
+  ({ kind: "pitchingGame", key: `${g}:${player}`, player, team: "2", game: g, stats: s }) as IngestionRecord;
+const season = (kind: "battingSeason" | "pitchingSeason", player: string, levelCode: string, stats: object) =>
+  ({ kind, key: `milb-2014:${levelCode}:${player}`, player, season: "milb-2014", levelCode, games: 2, teams: 1, stats }) as IngestionRecord;
+const batch = (records: IngestionRecord[], issues: NormalizedBatch["issues"] = []): NormalizedBatch => ({ records, issues });
+
+const boxes = () => {
+  const sums = emptyBoxSums();
+  addBoxBatch(sums, batch([game("10"), bLine("10", "1", bat(4, 1, 1, 0)), pLine("10", "2", pit(20, 5, 2, 1))]));
+  addBoxBatch(sums, batch([game("11"), game("12", "postponed"), bLine("11", "1", bat(5, 2, 0, 1)), pLine("11", "2", pit(10, 3, 1, 0))]));
+  return sums;
+};
+const totals = (over: { pa?: number; extra?: IngestionRecord[] } = {}) =>
+  batch([
+    season("battingSeason", "1", "high-a", bat(over.pa ?? 9, 3, 1, 1)),
+    season("pitchingSeason", "2", "high-a", pit(30, 8, 3, 1)),
+    // Other levels are ignored.
+    season("battingSeason", "1", "aa", bat(50, 10, 5, 2)),
+    ...(over.extra ?? []),
+  ]);
+
+test("matching sums report a match; only final games are counted", () => {
+  const r = compareSeasonTotals(boxes(), totals(), "high-a", 2014);
+  assert.equal(r.status, "match");
+  assert.equal(r.games, 2);
+  assert.deepEqual(r.players.batting, { boxScores: 1, seasonTotals: 1, compared: 1 });
+  assert.deepEqual(r.mismatches, []);
+});
+
+test("a differing field is a mismatch with both values", () => {
+  const r = compareSeasonTotals(boxes(), totals({ pa: 10 }), "high-a", 2014);
+  assert.equal(r.status, "mismatch");
+  assert.deepEqual(r.mismatches, [{ group: "batting", player: "1", field: "plateAppearances", boxScores: 9, seasonTotals: 10 }]);
+});
+
+test("players on one side only: box-only always counts, totals-only counts unless empty", () => {
+  const empty = season("battingSeason", "3", "high-a", bat(0, 0, 0, 0));
+  assert.equal(compareSeasonTotals(boxes(), totals({ extra: [empty] }), "high-a", 2014).status, "match");
+  const real = season("pitchingSeason", "4", "high-a", pit(3, 1, 0, 0));
+  const r = compareSeasonTotals(boxes(), totals({ extra: [real] }), "high-a", 2014);
+  assert.equal(r.status, "mismatch");
+  assert.deepEqual(r.missingFromBoxScores, [{ group: "pitching", player: "4" }]);
+  const s = boxes();
+  addBoxBatch(s, batch([game("13"), bLine("13", "5", bat(1, 1, 0, 0))]));
+  assert.deepEqual(compareSeasonTotals(s, totals(), "high-a", 2014).missingFromTotals, [{ group: "batting", player: "5" }]);
+});
+
+test("a game listed in two chunks is counted once", () => {
+  const s = boxes();
+  addBoxBatch(s, batch([game("11"), bLine("11", "1", bat(5, 2, 0, 1)), pLine("11", "2", pit(10, 3, 1, 0))]));
+  const r = compareSeasonTotals(s, totals(), "high-a", 2014);
+  assert.equal(r.games, 2);
+  assert.equal(r.status, "match");
+});
+
+test("capture issues or no games make the check incomplete, never a match", () => {
+  const s = boxes();
+  addBoxBatch(s, batch([], [{ recordKey: "boxscore:99", code: "invalid-snapshot", message: "Boxscore request failed" }]));
+  assert.equal(compareSeasonTotals(s, totals(), "high-a", 2014).status, "incomplete");
+  assert.equal(compareSeasonTotals(emptyBoxSums(), batch([]), "high-a", 2014).status, "incomplete");
+  const t = totals();
+  t.issues.push({ recordKey: "battingSeason:x", code: "invalid-record", message: "bad" });
+  assert.equal(compareSeasonTotals(boxes(), t, "high-a", 2014).status, "incomplete");
+});
+
+test("season chunks cover every day of the year once; arguments are validated", () => {
+  const c = seasonChunks(2024);
+  assert.equal(c.length, 12);
+  assert.deepEqual(c[1], { from: "2024-02-01", to: "2024-02-29" });
+  assert.equal(c[11].to, "2024-12-31");
+  assert.deepEqual(parseChecks(["--check=2014:high-a,2023:aa"]), [{ season: 2014, level: "high-a" }, { season: 2023, level: "aa" }]);
+  assert.throws(() => parseChecks(["--check=2014:rookie"]));
+  assert.throws(() => parseChecks(["--check=2020:aa"]), /no 2020/);
+  assert.throws(() => parseChecks(["--check=2014:aa", "--apply"]), /Unknown argument/);
+});

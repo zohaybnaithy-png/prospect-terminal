@@ -147,6 +147,16 @@ describe("discovery and hierarchy", () => {
     });
     assert.deepEqual([...ctx.teams.keys()].sort(), [T.aaa1, T.aaa2, T.aaa3]);
     assert.deepEqual([...ctx.leagues.keys()].sort(), [L.aaaEast, L.aaaWest]);
+    // Historical verification only (T-504): a club the provider now marks inactive still played that season.
+    const past = resolveLevel({
+      level: "aaa",
+      sportId: 11,
+      sport: data.sports[11],
+      leagues: { leagues: data.leagues[11] },
+      teams: { teams: [...data.teams[11], { ...data.teams[12][0] }, { ...data.teams[11][0], id: 9399, active: false }] },
+      includeInactive: true,
+    });
+    assert.deepEqual([...past.teams.keys()].sort(), [T.aaa1, T.aaa2, T.aaa3, 9399].sort());
   });
 
   test("leagues, levels, teams and parent organizations", async () => {

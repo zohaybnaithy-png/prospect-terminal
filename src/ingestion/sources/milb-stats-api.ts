@@ -96,6 +96,8 @@ interface LevelPayload {
   teams: unknown;
   schedule?: unknown;
   scheduleError?: string;
+  /** Set only for historical captures (MilbOptions.includeInactiveTeams). */
+  includeInactive?: true;
 }
 interface Payload {
   options: MilbOptions;
@@ -149,7 +151,7 @@ export function resolveLevel(p: LevelPayload): LevelContext {
       t.success &&
       t.data.sport?.id === p.sportId &&
       t.data.league &&
-      t.data.active !== false
+      (t.data.active !== false || p.includeInactive === true)
     )
       teams.set(t.data.id, t.data);
   }
@@ -401,7 +403,14 @@ export class MilbStatsApiSource implements SourceAdapter {
           .catch((error: unknown) => ({ error: message(error, "League request failed") })),
         client.get("teams", { sportId, ...season }),
       ]);
-      levels.push({ level, sportId, sport, leagues, teams });
+      levels.push({
+        level,
+        sportId,
+        sport,
+        leagues,
+        teams,
+        ...(o.includeInactiveTeams ? { includeInactive: true as const } : {}),
+      });
     }
     const organizations = await client.get("teams", {
       sportId: MLB_SPORT_ID,
