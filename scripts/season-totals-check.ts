@@ -1,0 +1,74 @@
+/**
+ * Season-totals completeness check CLI (D-030, T-504). Read-only and offline: no database, nothing stored.
+ * For each level-season it captures the regular-season box scores month by month (MiLB adapter, games mode),
+ * sums each player's lines and compares them with the season-totals capture of the same level.
+ * Diagnostics go to stderr; stdout carries only the final JSON report. Exit code 1 on any mismatch or gap.
+ *
+ *   node --import tsx scripts/season-totals-check.ts --check=2014:high-a,2023:aa
+ */
+import { MILB_LEVEL_IDS, type MilbLevelId } from "../src/domain/levels";
+import { addBoxBatch, compareSeasonTotals, emptyBoxSums, seasonChunks, type CheckResult } from "../src/ingestion/season-totals-check";
+import { MilbStatsApiSource } from "../src/ingestion/sources/milb-stats-api";
+import { SeasonTotalsStatsApiSource } from "../src/ingestion/sources/season-totals-stats-api";
+import { beginStage, redact, setProgressReporter, startHeartbeat, stderrReporter } from "../src/ingestion/progress";
+
+export function parseChecks(argv: string[]): { season: number; level: MilbLevelId }[] {
+  for (const a of argv) if (!a.startsWith("--check=")) throw new Error(`Unknown argument ${a}`);
+  const value = argv.find((a) => a.startsWith("--check="))?.slice("--check=".length);
+  if (!value) throw new Error("--check=YYYY:level[,YYYY:level] is required");
+  return value.split(",").map((part) => {
+    const m = /^(\d{4}):([a-z-]+)$/.exec(part.trim());
+    if (!m || !MILB_LEVEL_IDS.includes(m[2] as MilbLevelId))
+      throw new Error(`--check: "${part}" is not YYYY:level (levels: ${MILB_LEVEL_IDS.join(", ")})`);
+    if (m[1] === "2020") throw new Error("there was no 2020 MiLB season");
+    return { season: Number(m[1]), level: m[2] as MilbLevelId };
+  });
+}
+
+export async function runCheck(
+  season: number,
+  level: MilbLevelId,
+  deps: { fetcher?: typeof fetch; sleep?: (ms: number) => Promise<void>; clock?: () => Date } = {},
+): Promise<CheckResult> {
+  // The comparison needs no player records: treat every player as known so no people requests are made.
+  const everyone = { has: () => true } as unknown as Set<number>;
+  const sums = emptyBoxSums();
+  for (const chunk of seasonChunks(season)) {
+    beginStage("check:boxscores", { season, level, from: chunk.from });
+    const source = new MilbStatsApiSource({ season, levels: [level], mode: "games", ...chunk }, { ...deps, knownPlayers: everyone });
+    addBoxBatch(sums, source.normalize(await source.load()));
+  }
+  beginStage("check:season-totals", { season, level });
+  const totals = new SeasonTotalsStatsApiSource({ season, scope: "milb" }, { ...deps, knownPlayers: everyone });
+  return compareSeasonTotals(sums, totals.normalize(await totals.load()), level, season);
+}
+
+const brief = (r: CheckResult) => ({
+  ...r,
+  mismatches: r.mismatches.slice(0, 50),
+  mismatchCount: r.mismatches.length,
+  missingFromTotals: r.missingFromTotals.slice(0, 50),
+  missingFromBoxScores: r.missingFromBoxScores.slice(0, 50),
+  boxIssues: r.boxIssues.slice(0, 50),
+  totalsIssues: r.totalsIssues.slice(0, 50),
+});
+
+async function main() {
+  const checks = parseChecks(process.argv.slice(2));
+  const results: ReturnType<typeof brief>[] = [];
+  for (const c of checks) results.push(brief(await runCheck(c.season, c.level)));
+  const ok = results.every((r) => r.status === "match");
+  process.stdout.write(`${JSON.stringify({ status: ok ? "match" : "stop-the-load", checks: results }, null, 2)}\n`);
+  if (!ok) process.exitCode = 1;
+}
+
+if (process.argv[1]?.endsWith("season-totals-check.ts")) {
+  setProgressReporter(stderrReporter());
+  const stop = startHeartbeat();
+  main()
+    .catch((error: unknown) => {
+      process.stderr.write(`${redact(error instanceof Error ? error.message : String(error))}\n`);
+      process.exitCode = 1;
+    })
+    .finally(() => stop());
+}
