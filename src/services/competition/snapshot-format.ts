@@ -184,6 +184,25 @@ export const snapshotsEqual = (a: unknown, b: unknown) => isDeepStrictEqual(with
 
 const ARRAYS = ["teams", "organizations", "players", "games", "rosterStints", "batting", "pitching"] as const;
 
+/**
+ * The same snapshot with every row array in one canonical order. The database reads have no ORDER BY, so the same data
+ * can come back in a different row order, which would change the level files' bytes and therefore the snapshot id
+ * (snapshot-store.ts), although nothing the site computes depends on row order (scripts/vercel.test.ts, 1c). Rows are
+ * ordered by their JSON text (undefined properties dropped, as in the file), compared by code unit, so the order is
+ * total and independent of locale; equal texts are identical rows. Only the order changes: the result holds exactly the
+ * same rows (`snapshotsEqual` after sorting both sides), and the input is not modified.
+ */
+export function canonicalSnapshot(snapshot: AflSnapshot): AflSnapshot {
+  const out = { ...snapshot };
+  for (const key of ARRAYS) {
+    const rows = snapshot[key] as unknown[];
+    const keyed = rows.map((row) => [JSON.stringify(withoutUndefined(row)), row] as const);
+    keyed.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    (out as Record<string, unknown>)[key] = keyed.map(([, row]) => row);
+  }
+  return out;
+}
+
 /** Top-level shape check after unpacking (the file's hash already proved it is the exported file). */
 export function assertSnapshotShape(v: unknown, expectedYear: number): asserts v is AflSnapshot {
   if (!isPlainObject(v)) throw new SnapshotFormatError("snapshot is not an object");

@@ -15,7 +15,9 @@
  *   the SELECT-only web role.
  * - Exact: every level is written, read back through the same path the server uses (size, hash,
  *   gunzip, unpack, shape) and compared with what the database returned. Any difference fails the
- *   export, so a snapshot can only ever contain exactly the database's data.
+ *   export, so a snapshot can only ever contain exactly the database's data. Rows are put in one
+ *   canonical order first (`canonicalSnapshot`): only their order differs from the read, so
+ *   re-exports of the same data give the same files and the same snapshot id.
  * - Fail-closed: files are written to a temporary directory and swapped in only once every level
  *   was read and written; a snapshot that then fails verification is deleted. A failed export
  *   therefore leaves no snapshot, and the build that depends on it fails (next.config.ts).
@@ -23,7 +25,7 @@
 import { rm } from "node:fs/promises";
 import type { AflSnapshot } from "@/services/afl/types";
 import { LEVEL_IDS, type LevelId } from "@/services/players/levels";
-import { snapshotsEqual } from "./snapshot-format";
+import { canonicalSnapshot, snapshotsEqual } from "./snapshot-format";
 import { SnapshotIntegrityError, snapshotSource, writeSnapshotDir, type SnapshotManifest } from "./snapshot-store";
 
 /** Reads of one consistent database state. */
@@ -65,7 +67,9 @@ export async function exportSnapshots(o: ExportOptions): Promise<ExportReport> {
     const levels = new Map<LevelId, AflSnapshot | null>();
     for (const level of LEVEL_IDS) {
       const t = Date.now();
-      const snapshot = await reader.load(level);
+      const read = await reader.load(level);
+      // Canonical row order: the same data always gives the same files and snapshot id.
+      const snapshot = read && canonicalSnapshot(read);
       levels.set(level, snapshot);
       log(
         snapshot
