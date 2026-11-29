@@ -215,14 +215,14 @@ strict validation, one transaction per apply, idempotent replay, quarantine, fre
 apply. Then: completeness check vs box scores (read-only), read-only preview, apply only with explicit approval.
 
 ### T-504 Season-totals completeness check — `in-review` (result needs an owner decision)
-Read-only tool: for two level-seasons, fetch box scores (not stored) and compare per-player sums of PA/BF, K, BB, HR
-with the season totals; report any disagreement. Any mismatch stops the historical load (D-030).
-Done: `scripts/season-totals-check.ts` and `src/ingestion/season-totals-check.ts`, with unit tests. Ran on 2014 High-A
-and 2023 Double-A, result in `docs/reports/season-totals-completeness-2026.md`: status stop-the-load.
-- 2014: every difference is explained by box-score games the adapter holds back.
-- 2023: one plate appearance remains unexplained.
-- Owner decides: accept a reconciliation rule, keep zero tolerance, or check more level-seasons. The migration,
-  previews and apply wait on that decision.
+Read-only tool: for selected level-seasons, fetch box scores (not stored) and compare per-player sums of PA/BF, K, BB,
+HR with the season totals; report any disagreement. Any mismatch stops the historical load (D-030).
+Done: `scripts/season-totals-check.ts` and `src/ingestion/season-totals-check.ts`, with unit tests. Ran on six
+level-seasons covering every level, 2012 to 2023; results in `docs/reports/season-totals-completeness-2026.md`.
+- Every difference is explained, by held box-score games or by two game-ending ejection plate appearances.
+- 2022 High-A matches exactly.
+- The owner decides: accept the reconciliation rule, or keep zero tolerance. The migration, previews and apply wait
+  on that decision.
 ### T-502 In-season automatic refresh — `needs-approval` (Vercel deploy hook + scheduler secret)
 ### T-601 Data licensing — `blocked` (legal decision; hard launch blocker)
 ### T-602 Privacy notice + retention, error monitoring, production verification — `blocked` on T-601

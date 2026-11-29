@@ -95,7 +95,8 @@ test("season chunks cover every day of the year once; arguments are validated", 
 test("held games: ids from issue keys; their raw lines explain a difference without changing the primary result", () => {
   const s = boxes();
   addBoxBatch(s, batch([], [{ recordKey: "battingGame:14:1", code: "inconsistent-game", message: "held" }]));
-  assert.deepEqual(heldGameIds(s), ["14"]);
+  addBoxBatch(s, batch([], [{ recordKey: "game:15", code: "invalid-snapshot", message: "Game season/date outside selected MiLB season" }]));
+  assert.deepEqual(heldGameIds(s), ["14"], "out-of-season games are not added back");
   const t = totals({ pa: 12 });
   assert.equal(compareSeasonTotals(s, t, "high-a", 2014).status, "incomplete");
   const raw = { teams: { home: { players: { ID1: { person: { id: 1 }, stats: { batting: { plateAppearances: 3, strikeOuts: 0, baseOnBalls: 0, homeRuns: 0 }, pitching: {} } } } } } };

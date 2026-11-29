@@ -146,10 +146,16 @@ export function seasonChunks(season: number): { from: string; to: string }[] {
   });
 }
 
-/** Source game ids of box-score games the capture held back (from issue keys such as `game:386032`, `battingGame:728985:683145`). */
+/**
+ * Source game ids of box-score games the capture held back (from issue keys such as `game:386032`,
+ * `battingGame:728985:683145`). Games refused as outside the season (e.g. the 2018 Mexican League, listed under
+ * Triple-A with seasons "2018.1"/"2018.2") are not part of the level-season and are never added back.
+ */
+export const OUTSIDE_SEASON = /outside selected MiLB season/;
 export function heldGameIds(sums: BoxSums): string[] {
   const ids = new Set<string>();
   for (const i of sums.issues) {
+    if (OUTSIDE_SEASON.test(i.message)) continue;
     const m = /^(?:game|boxscore|battingGame|pitchingGame):(\d+)/.exec(i.recordKey);
     if (m) ids.add(m[1]);
   }

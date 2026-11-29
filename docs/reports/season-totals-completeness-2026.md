@@ -39,13 +39,43 @@ first run 637 games of 2014 High-A were set aside as "unrecognized participants"
 - **Implication for game-level history:** any future game-level historical backfill would need this option. The
   season-totals adapter has no team discovery, so it is unaffected.
 
+## Follow-up: one level-season per level, plus the source of the residual
+
+Owner chose "check more first". The check now reports, as a diagnostic only, whether adding the raw lines of held
+games back explains every difference. Its status, and the zero-tolerance gate, are unchanged. Run 2026-11-28/29, read-only:
+
+| Level-season | Final games | Players (bat / pitch) | Same players | Held games | Differences | Unexplained after held games |
+|---|---|---|---|---|---|---|
+| 2012 Double-A | 2,101 | 1,112 / 803 | yes | 3 | 143 | 0 |
+| 2018 Triple-A | 2,087 | 1,297 / 1,047 | yes | 3 | 130 | 1 PA (one pair) |
+| 2019 Single-A | 2,073 | 756 / 884 | yes | 3 | 93 | 0 |
+| 2022 High-A | 1,954 | 795 / 994 | yes | 0 | **0 (exact match)** | 0 |
+
+**2018 Triple-A also listed 912 Mexican League games under sportId 11.** The Mexican League was classed as Triple-A
+then, with split seasons "2018.1"/"2018.2". The adapter refuses them as outside the season. The season totals leave
+them out too: both sides list the same 1,297 hitters. The diagnostic never adds out-of-season games back.
+
+**The residual plate appearance is identified.** In both cases, 2018 game 540326 and 2023 game 728985, the game's
+last play is an unfinished plate appearance ended by an ejection, between exactly the residual batter and pitcher.
+- The box score and the play-by-play leave that plate appearance out.
+- The provider's season totals count it as a strikeout (PA/BF +1, K +1 for both players).
+
+This is a provider scoring difference, not missing data.
+
+**Summary over six level-seasons (about 12,300 games, about 10,300 player rows):**
+- The same players appear on both sides every time.
+- Every difference is explained, either by box-score games the adapter holds back or by those two game-ending
+  ejection plate appearances.
+- No season-totals row was found to be missing or short. The season totals are the more complete source.
+
 ## Decision for the owner
 
-The check worked as intended. It stopped on one unexplained plate appearance out of about 300,000 checked
-(2023 Double-A). Options:
+The tool's status stays `stop-the-load` until the owner decides. Options:
 
-1. **Accept** a documented reconciliation rule. Differences fully explained by held box-score games pass. Residuals
-   are allowed only when the box score or play-by-play is itself inconsistent, each one listed in the load report. The
-   season totals are then the reference.
-2. **Keep the zero-tolerance gate as written.** The historical load stays stopped.
-3. **Check more level-seasons first** (e.g. one per level, ~12 min each) before deciding.
+1. **Accept a documented reconciliation rule (recommended):**
+   - A level-season passes when every difference is explained by held box-score games, or by game-ending
+     unfinished plate appearances such as ejections.
+   - Each explained item is listed in the load report.
+   - The season totals are the reference.
+2. **Keep zero tolerance as written.** The historical load stays stopped, since no level-season except 2022 High-A
+   passes on its own.
