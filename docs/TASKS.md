@@ -103,7 +103,7 @@ place (no boundary; client navigations keep the old page and show the navigation
 
 ## Milestone 3 — Performance and reliability
 
-### T-301 Profile season row without building every row — `in-review` (branch `claude/t-301-profile-rows`; re-scope approved by the owner 2026-11-26, D-018)
+### T-301 Profile season row without building every row — `done` (PR #43, merged 2026-11-27; re-scope approved by the owner 2026-11-26, D-018)
 Replace `playerLevels` full scans with an index built once per snapshot. AC: profile render time measured
 before/after (T-102 method), identical output (tests), memory not worse. Risk: medium.
 Measured (nightly 2026-11-26, local, `profilePages` from src/services/competition/profile.ts over five fictional full-size
@@ -120,14 +120,14 @@ aggregates reused from the profile's window pass). Same full-size fixture level 
 1.20 ms per profile**. Identical output: new test compares the row with `buildPlayerRows(s, "season")` for every player in six
 snapshots (roster, game-lines-only and no-team players; tied roster rows). No new caches, so memory is not worse.
 
-### T-302 DB integration suites in CI — `in-review` (branch `claude/t-302-db-ci`; owner merges: touches .github)
+### T-302 DB integration suites in CI — `done` (PR #42, merged 2026-11-27; making it a required check is the owner's)
 Built: CI job "Database integration suites": `postgres:17` service container (trust auth, no secrets), one fresh migrated
 database per suite under the names the suites require, then all eight `test:*:db` suites. Not yet a required check:
 after it is green, the owner can add it to the `staging`/`main` rulesets and `scripts/staging-gate-support.ts`.
 Postgres service container in CI running the `*.integration.ts` suites against a disposable database.
 AC: suites run green in CI; no secrets needed. Risk: medium.
 
-### T-303 Verify Vercel CDN and identity behavior — `in-review` (branch `claude/t-303-vercel-checks`; check 7 inconclusive)
+### T-303 Verify Vercel CDN and identity behavior — `done` (PR #40, merged 2026-11-26; check 7 inconclusive, owner decision below open)
 VERCEL.md Preview checks 3, 7, 8 via `vercel curl`/bypass: CDN cache headers honored, forged
 `x-vercel-forwarded-for` overwritten, limiter on cache hits. AC: results recorded in VERCEL.md. Risk: low.
 Done 2026-11-26 (VERCEL.md "Results of checks 3, 7 and 8"): CDN HIT on second request for pages, profiles and 404s; never
@@ -136,7 +136,7 @@ for RSC/`_rsc`; per-deployment scope; Deployment Protection before the cache. Ch
 stay unanswered. **Owner decision:** accept the per-instance limiter on Vercel as documented, or add a diagnostic (limiter key /
 instance id header on a debug route) to answer it.
 
-### T-304 Mobile + accessibility pass on the Preview — `in-review` (branch `claude/t-304-a11y`)
+### T-304 Mobile + accessibility pass on the Preview — `done` (PR #41, merged 2026-11-27)
 Run `scripts/ops/a11y-scan.ts` against the Preview at 390 px and 1366 px; fix findings. Risk: low.
 Done against a local production build of a fictional snapshot (the scan script cannot send the Preview bypass header;
 structure and CSS are identical): 32 pages/states × 390 and 1366 px, incl. /orgs, /orgs/[slug], /compare, /watchlist,
@@ -208,7 +208,7 @@ Sizing estimate for the Prospect Grade (D-029): docs/HISTORICAL-INGESTION-SIZING
 (MiLB 2012–2019, 2021; MLB 2013–2026) as one new record type, ≈ 100k rows, stays on Neon Free; per-game history
 (≈ 2M lines) likely needs paid storage. Owner chose season totals (D-030), four full-season levels. Nothing ingested.
 
-### T-503 Season-totals ingestion (code) — `in-review` (D-030; branch `claude/t-503-season-totals`)
+### T-503 Season-totals ingestion (code) — `done` (D-030; PR #51, merged 2026-11-28)
 New normalized record "player season totals" (MiLB levels and MLB), adapter for the provider's season-stats endpoint,
 planner and sink support, one table and migration, with every ingestion guarantee (stable source ids, provenance,
 strict validation, one transaction per apply, idempotent replay, quarantine, freshness). Fixture tests only; no live
@@ -232,8 +232,10 @@ Run in order, reporting after each step:
 - `verify:preview --sha <short sha>` waits until `--wait-minutes` runs out (deployment lookup matches the full sha only);
   pass the full 40-character sha. `merge:staging` already does. Fix: resolve or refuse short shas (trusted file: owner merges).
 - `scripts/site-data.test.ts` "watchdog: a connection that keeps trickling…" is timing-sensitive: failed once in a loaded local full `npm test` run (2026-11-25), passed 3/3 alone. Watch in CI; harden its timing margins if it recurs (never loosen what it asserts).
-- `playerLevels` full scan per profile (T-301).
-- Snapshot loaders have no ORDER BY (row order not deterministic; output equality relies on later sorting) — investigate under T-301.
+- Snapshot loaders have no ORDER BY. Resolved at export (branch `claude/snapshot-row-order`): rows are written in one
+  canonical order, so the same data always gives the same files and snapshot id; a test shows that no view model,
+  profile, analytics view or similar-players list depends on row order (scripts/vercel.test.ts, 1c). The live
+  (database) mode keeps the read order, which the same test shows does not change any output.
 - `staleTimes` experimental, prefetch classification depends on Next internals (VERCEL.md M1) — watch on Next upgrades.
 - Unused demo-era tables (`news_items`, `highlights`, `prospect_scores`, `conferences`) — keep until a migration is approved.
 - Deprecated transitive dev deps (`@esbuild-kit/*` via drizzle-kit) — update when upstream fixes.

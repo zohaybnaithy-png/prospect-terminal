@@ -33,6 +33,7 @@ Reading: directory pages are CDN hits; a profile's first render costs 0.2–1.1 
 then serves from the CDN at ~100 ms. Use these as the "before" numbers for T-103 and later performance work.
 
 ## Recent work
+- 2026-11-29: Snapshot export writes rows in one canonical order (the loaders have no ORDER BY), so re-exports of the same data give the same files and snapshot id. Expect the snapshot id to change once on the next build. Stale `in-review` task statuses (T-301–T-304, T-503) corrected to `done`.
 - 2026-11-29: D-031 reconciliation rule accepted; T-504 done (six level-seasons pass). Next: T-505 migration + preview on the Neon test branch (owner-run, approval).
 - 2026-11-29: Completeness check on 4 more level-seasons (one per level). Every difference is explained by held box-score games or by 2 game-ending ejection PAs the season totals count as strikeouts; owner decision on a reconciliation rule pending.
 - 2026-11-28: Season-totals completeness check (T-504): 2014 High-A fully reconciles; 2023 Double-A leaves 1 unexplained PA → load stopped, owner decision needed (docs/reports/season-totals-completeness-2026.md). Opt-in `includeInactiveTeams` for historical MiLB captures.

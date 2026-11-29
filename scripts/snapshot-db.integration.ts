@@ -30,7 +30,7 @@ import { exportSnapshots } from "../src/services/competition/snapshot-export";
 import { databaseConsistentRead } from "../src/services/competition/consistent-read";
 import { sql } from "drizzle-orm";
 import { snapshotSource } from "../src/services/competition/snapshot-store";
-import { snapshotsEqual } from "../src/services/competition/snapshot-format";
+import { canonicalSnapshot, snapshotsEqual } from "../src/services/competition/snapshot-format";
 import { LEVEL_IDS } from "../src/services/players/levels";
 import { playerProfile } from "../src/services/afl/read-model";
 import { playerAnalyticsView } from "../src/analytics/views";
@@ -123,7 +123,11 @@ test("snapshot export against PostgreSQL", async (t) => {
 
     await t.test("the files reproduce the database read of every level exactly", async () => {
       const files = snapshotSource(dir, 2026);
-      for (const level of LEVEL_IDS) assert.ok(snapshotsEqual(await files.load(level), await load(level)), level);
+      // Exactly the rows read, in the canonical row order of the export (canonicalSnapshot).
+      for (const level of LEVEL_IDS) {
+        const read = await load(level);
+        assert.ok(snapshotsEqual(await files.load(level), read && canonicalSnapshot(read)), level);
+      }
       const fromDb = await loadCompetition(load);
       const fromFiles = await loadCompetition(files.load);
       assert.equal(fromFiles.status, fromDb.status);
