@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { IngestionRecord, NormalizedBatch } from "../src/ingestion/contracts";
-import { addBoxBatch, compareSeasonTotals, emptyBoxSums, seasonChunks } from "../src/ingestion/season-totals-check";
+import { addBoxBatch, compareSeasonTotals, emptyBoxSums, heldGameIds, seasonChunks, withHeldGames } from "../src/ingestion/season-totals-check";
 import { parseChecks } from "./season-totals-check";
 
 const bat = (pa: number, k: number, bb: number, hr: number) => ({
@@ -90,4 +90,17 @@ test("season chunks cover every day of the year once; arguments are validated", 
   assert.throws(() => parseChecks(["--check=2014:rookie"]));
   assert.throws(() => parseChecks(["--check=2020:aa"]), /no 2020/);
   assert.throws(() => parseChecks(["--check=2014:aa", "--apply"]), /Unknown argument/);
+});
+
+test("held games: ids from issue keys; their raw lines explain a difference without changing the primary result", () => {
+  const s = boxes();
+  addBoxBatch(s, batch([], [{ recordKey: "battingGame:14:1", code: "inconsistent-game", message: "held" }]));
+  assert.deepEqual(heldGameIds(s), ["14"]);
+  const t = totals({ pa: 12 });
+  assert.equal(compareSeasonTotals(s, t, "high-a", 2014).status, "incomplete");
+  const raw = { teams: { home: { players: { ID1: { person: { id: 1 }, stats: { batting: { plateAppearances: 3, strikeOuts: 0, baseOnBalls: 0, homeRuns: 0 }, pitching: {} } } } } } };
+  const r = compareSeasonTotals(withHeldGames(s, [raw]), t, "high-a", 2014);
+  assert.equal(r.status, "match");
+  assert.equal(s.batting.get("1")!.plateAppearances, 9, "the original sums are not modified");
+  assert.equal(compareSeasonTotals(withHeldGames(s, []), t, "high-a", 2014).mismatches.length, 1);
 });
