@@ -214,15 +214,14 @@ planner and sink support, one table and migration, with every ingestion guarante
 strict validation, one transaction per apply, idempotent replay, quarantine, freshness). Fixture tests only; no live
 apply. Then: completeness check vs box scores (read-only), read-only preview, apply only with explicit approval.
 
-### T-504 Season-totals completeness check — `in-review` (result needs an owner decision)
-Read-only tool: for selected level-seasons, fetch box scores (not stored) and compare per-player sums of PA/BF, K, BB,
-HR with the season totals; report any disagreement. Any mismatch stops the historical load (D-030).
-Done: `scripts/season-totals-check.ts` and `src/ingestion/season-totals-check.ts`, with unit tests. Ran on six
-level-seasons covering every level, 2012 to 2023; results in `docs/reports/season-totals-completeness-2026.md`.
-- Every difference is explained, by held box-score games or by two game-ending ejection plate appearances.
-- 2022 High-A matches exactly.
-- The owner decides: accept the reconciliation rule, or keep zero tolerance. The migration, previews and apply wait
-  on that decision.
+### T-504 Season-totals completeness check — `done`
+`scripts/season-totals-check.ts` and `src/ingestion/season-totals-check.ts`, with unit tests. Six level-seasons (every
+level, 2012–2023) pass under the D-031 reconciliation rule; see `docs/reports/season-totals-completeness-2026.md`.
+### T-505 Season-totals load on the Neon test branch — `needs-approval` (owner runs; the agent has no database credential)
+Run in order, reporting after each step:
+1. Migration 0004 on the test branch (additive, two new tables).
+2. A read-only preview of every season: MiLB 2012–2019 and 2021, MLB 2013–2026.
+3. The apply, with explicit approval.
 ### T-502 In-season automatic refresh — `needs-approval` (Vercel deploy hook + scheduler secret)
 ### T-601 Data licensing — `blocked` (legal decision; hard launch blocker)
 ### T-602 Privacy notice + retention, error monitoring, production verification — `blocked` on T-601

@@ -191,3 +191,65 @@ export function withHeldGames(sums: BoxSums, rawBoxscores: unknown[]): BoxSums {
   }
   return out;
 }
+
+/** A held game's final play when it is an unfinished plate appearance (e.g. ended by an ejection). */
+export interface UnfinishedPa {
+  game: string;
+  batter: string;
+  pitcher: string;
+  event?: string;
+}
+
+export function lastUnfinishedPa(game: string, playByPlay: unknown): UnfinishedPa | undefined {
+  const plays = (playByPlay as { allPlays?: unknown[] }).allPlays ?? [];
+  const last = plays[plays.length - 1] as
+    | { about?: { isComplete?: boolean }; matchup?: { batter?: { id?: number }; pitcher?: { id?: number } }; result?: { event?: string } }
+    | undefined;
+  const batter = last?.matchup?.batter?.id;
+  const pitcher = last?.matchup?.pitcher?.id;
+  if (!last || last.about?.isComplete !== false || !batter || !pitcher) return undefined;
+  return { game, batter: String(batter), pitcher: String(pitcher), ...(last.result?.event ? { event: last.result.event } : {}) };
+}
+
+const PA_FIELD = { batting: "plateAppearances", pitching: "battersFaced" } as const;
+
+/**
+ * D-031 (b): a residual difference is explained by unfinished final plate appearances of held games when, for exactly
+ * that batter (or pitcher), the season totals exceed the box sums by n PA (BF), where n is the number of such plate
+ * appearances, and by at most n in total across the result fields (K, BB, HR). Nothing negative, nothing else.
+ */
+export function explainUnfinished(residual: Mismatch[], unfinished: UnfinishedPa[]) {
+  const byPlayer = new Map<string, Mismatch[]>();
+  for (const m of residual) byPlayer.set(`${m.group}:${m.player}`, [...(byPlayer.get(`${m.group}:${m.player}`) ?? []), m]);
+  const explained: Mismatch[] = [];
+  const unexplained: Mismatch[] = [];
+  for (const ms of byPlayer.values()) {
+    const { group, player } = ms[0];
+    const n = unfinished.filter((u) => (group === "batting" ? u.batter : u.pitcher) === player).length;
+    const diff = (f: string) => {
+      const m = ms.find((x) => x.field === f);
+      return m ? m.seasonTotals - m.boxScores : 0;
+    };
+    const results = CHECKED_FIELDS[group].filter((f) => f !== PA_FIELD[group]).map(diff);
+    const ok = n > 0 && diff(PA_FIELD[group]) === n && results.every((d) => d >= 0) && results.reduce((a, b) => a + b, 0) <= n;
+    (ok ? explained : unexplained).push(...ms);
+  }
+  return { explained, unexplained };
+}
+
+export type Verdict = "match" | "reconciled" | "stop";
+
+/**
+ * The D-031 verdict. `match`: exact. `reconciled`: every difference explained by held games or unfinished final plate
+ * appearances. `stop` otherwise, and always when the season totals had issues or no final game was captured.
+ */
+export function verdict(
+  primary: CheckResult,
+  afterHeld: CheckResult,
+  unexplained: Mismatch[],
+): Verdict {
+  if (primary.status === "match") return "match";
+  if (primary.totalsIssues.length || primary.games === 0) return "stop";
+  if (afterHeld.missingFromTotals.length || afterHeld.missingFromBoxScores.length || unexplained.length) return "stop";
+  return "reconciled";
+}

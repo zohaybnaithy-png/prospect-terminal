@@ -68,14 +68,16 @@ This is a provider scoring difference, not missing data.
   ejection plate appearances.
 - No season-totals row was found to be missing or short. The season totals are the more complete source.
 
-## Decision for the owner
+## Decision (D-031, owner, 2026-11-29): reconciliation rule accepted
 
-The tool's status stays `stop-the-load` until the owner decides. Options:
+The check now returns a verdict per level-season:
+- **match:** exact.
+- **reconciled:** every difference explained by held box-score games (never out-of-season games), or by a held
+  game's unfinished final plate appearance. That case allows exactly +1 PA/BF, and at most +1 across K/BB/HR, for
+  exactly that batter and pitcher.
+- **stop:** anything else, and always when the season totals had issues, no final game was captured, or a player
+  appears on one side only.
 
-1. **Accept a documented reconciliation rule (recommended):**
-   - A level-season passes when every difference is explained by held box-score games, or by game-ending
-     unfinished plate appearances such as ejections.
-   - Each explained item is listed in the load report.
-   - The season totals are the reference.
-2. **Keep zero tolerance as written.** The historical load stays stopped, since no level-season except 2022 High-A
-   passes on its own.
+Every explained item is listed in the JSON report. Re-run under the rule (2026-11-29): 2018 Triple-A and 2023 Double-A
+are both `reconciled`, each with one unfinished plate appearance (an ejection, games 540326 and 728985) and nothing
+unexplained. 2022 High-A is `match`. 2012 Double-A, 2014 High-A and 2019 Single-A reconcile through held games alone.
