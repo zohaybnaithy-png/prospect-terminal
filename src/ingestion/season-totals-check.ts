@@ -145,3 +145,111 @@ export function seasonChunks(season: number): { from: string; to: string }[] {
     return { from: `${season}-${mm}-01`, to: `${season}-${mm}-${String(last).padStart(2, "0")}` };
   });
 }
+
+/**
+ * Source game ids of box-score games the capture held back (from issue keys such as `game:386032`,
+ * `battingGame:728985:683145`). Games refused as outside the season (e.g. the 2018 Mexican League, listed under
+ * Triple-A with seasons "2018.1"/"2018.2") are not part of the level-season and are never added back.
+ */
+export const OUTSIDE_SEASON = /outside selected MiLB season/;
+export function heldGameIds(sums: BoxSums): string[] {
+  const ids = new Set<string>();
+  for (const i of sums.issues) {
+    if (OUTSIDE_SEASON.test(i.message)) continue;
+    const m = /^(?:game|boxscore|battingGame|pitchingGame):(\d+)/.exec(i.recordKey);
+    if (m) ids.add(m[1]);
+  }
+  return [...ids].sort();
+}
+
+const RAW_FIELDS = {
+  batting: { plateAppearances: "plateAppearances", strikeouts: "strikeOuts", walks: "baseOnBalls", homeRuns: "homeRuns" },
+  pitching: { battersFaced: "battersFaced", strikeouts: "strikeOuts", walks: "baseOnBalls", homeRunsAllowed: "homeRuns" },
+} as const;
+
+/**
+ * Diagnostic only: a copy of the sums with the raw lines of held games added (provider field names mapped to ours),
+ * and no capture issues. Comparing it again tells whether the held games explain every difference. It never changes
+ * the primary result or its status.
+ */
+export function withHeldGames(sums: BoxSums, rawBoxscores: unknown[]): BoxSums {
+  const copy = (m: Sums) => new Map([...m].map(([k, v]) => [k, { ...v }]));
+  const out: BoxSums = { ...sums, batting: copy(sums.batting), pitching: copy(sums.pitching), issues: [] };
+  for (const raw of rawBoxscores) {
+    const teams = (raw as { teams?: Record<string, { players?: Record<string, unknown> }> }).teams ?? {};
+    for (const side of Object.values(teams))
+      for (const p of Object.values(side.players ?? {}) as { person?: { id?: number }; stats?: Record<string, Record<string, unknown>> }[]) {
+        if (!p.person?.id) continue;
+        for (const group of ["batting", "pitching"] as const) {
+          const s = p.stats?.[group];
+          if (!s || !Object.keys(s).length) continue;
+          const mapped = Object.fromEntries(Object.entries(RAW_FIELDS[group]).map(([ours, api]) => [ours, s[api]]));
+          if (Object.values(mapped).every((v) => !v)) continue;
+          add(out[group], String(p.person.id), mapped, CHECKED_FIELDS[group]);
+        }
+      }
+  }
+  return out;
+}
+
+/** A held game's final play when it is an unfinished plate appearance (e.g. ended by an ejection). */
+export interface UnfinishedPa {
+  game: string;
+  batter: string;
+  pitcher: string;
+  event?: string;
+}
+
+export function lastUnfinishedPa(game: string, playByPlay: unknown): UnfinishedPa | undefined {
+  const plays = (playByPlay as { allPlays?: unknown[] }).allPlays ?? [];
+  const last = plays[plays.length - 1] as
+    | { about?: { isComplete?: boolean }; matchup?: { batter?: { id?: number }; pitcher?: { id?: number } }; result?: { event?: string } }
+    | undefined;
+  const batter = last?.matchup?.batter?.id;
+  const pitcher = last?.matchup?.pitcher?.id;
+  if (!last || last.about?.isComplete !== false || !batter || !pitcher) return undefined;
+  return { game, batter: String(batter), pitcher: String(pitcher), ...(last.result?.event ? { event: last.result.event } : {}) };
+}
+
+const PA_FIELD = { batting: "plateAppearances", pitching: "battersFaced" } as const;
+
+/**
+ * D-031 (b): a residual difference is explained by unfinished final plate appearances of held games when, for exactly
+ * that batter (or pitcher), the season totals exceed the box sums by n PA (BF), where n is the number of such plate
+ * appearances, and by at most n in total across the result fields (K, BB, HR). Nothing negative, nothing else.
+ */
+export function explainUnfinished(residual: Mismatch[], unfinished: UnfinishedPa[]) {
+  const byPlayer = new Map<string, Mismatch[]>();
+  for (const m of residual) byPlayer.set(`${m.group}:${m.player}`, [...(byPlayer.get(`${m.group}:${m.player}`) ?? []), m]);
+  const explained: Mismatch[] = [];
+  const unexplained: Mismatch[] = [];
+  for (const ms of byPlayer.values()) {
+    const { group, player } = ms[0];
+    const n = unfinished.filter((u) => (group === "batting" ? u.batter : u.pitcher) === player).length;
+    const diff = (f: string) => {
+      const m = ms.find((x) => x.field === f);
+      return m ? m.seasonTotals - m.boxScores : 0;
+    };
+    const results = CHECKED_FIELDS[group].filter((f) => f !== PA_FIELD[group]).map(diff);
+    const ok = n > 0 && diff(PA_FIELD[group]) === n && results.every((d) => d >= 0) && results.reduce((a, b) => a + b, 0) <= n;
+    (ok ? explained : unexplained).push(...ms);
+  }
+  return { explained, unexplained };
+}
+
+export type Verdict = "match" | "reconciled" | "stop";
+
+/**
+ * The D-031 verdict. `match`: exact. `reconciled`: every difference explained by held games or unfinished final plate
+ * appearances. `stop` otherwise, and always when the season totals had issues or no final game was captured.
+ */
+export function verdict(
+  primary: CheckResult,
+  afterHeld: CheckResult,
+  unexplained: Mismatch[],
+): Verdict {
+  if (primary.status === "match") return "match";
+  if (primary.totalsIssues.length || primary.games === 0) return "stop";
+  if (afterHeld.missingFromTotals.length || afterHeld.missingFromBoxScores.length || unexplained.length) return "stop";
+  return "reconciled";
+}

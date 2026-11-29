@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { IngestionRecord, NormalizedBatch } from "../src/ingestion/contracts";
-import { addBoxBatch, compareSeasonTotals, emptyBoxSums, seasonChunks } from "../src/ingestion/season-totals-check";
+import { addBoxBatch, compareSeasonTotals, emptyBoxSums, explainUnfinished, heldGameIds, lastUnfinishedPa, seasonChunks, verdict, withHeldGames } from "../src/ingestion/season-totals-check";
 import { parseChecks } from "./season-totals-check";
 
 const bat = (pa: number, k: number, bb: number, hr: number) => ({
@@ -90,4 +90,52 @@ test("season chunks cover every day of the year once; arguments are validated", 
   assert.throws(() => parseChecks(["--check=2014:rookie"]));
   assert.throws(() => parseChecks(["--check=2020:aa"]), /no 2020/);
   assert.throws(() => parseChecks(["--check=2014:aa", "--apply"]), /Unknown argument/);
+});
+
+test("held games: ids from issue keys; their raw lines explain a difference without changing the primary result", () => {
+  const s = boxes();
+  addBoxBatch(s, batch([], [{ recordKey: "battingGame:14:1", code: "inconsistent-game", message: "held" }]));
+  addBoxBatch(s, batch([], [{ recordKey: "game:15", code: "invalid-snapshot", message: "Game season/date outside selected MiLB season" }]));
+  assert.deepEqual(heldGameIds(s), ["14"], "out-of-season games are not added back");
+  const t = totals({ pa: 12 });
+  assert.equal(compareSeasonTotals(s, t, "high-a", 2014).status, "incomplete");
+  const raw = { teams: { home: { players: { ID1: { person: { id: 1 }, stats: { batting: { plateAppearances: 3, strikeOuts: 0, baseOnBalls: 0, homeRuns: 0 }, pitching: {} } } } } } };
+  const r = compareSeasonTotals(withHeldGames(s, [raw]), t, "high-a", 2014);
+  assert.equal(r.status, "match");
+  assert.equal(s.batting.get("1")!.plateAppearances, 9, "the original sums are not modified");
+  assert.equal(compareSeasonTotals(withHeldGames(s, []), t, "high-a", 2014).mismatches.length, 1);
+});
+
+test("D-031: an unfinished final plate appearance explains exactly +1 PA/BF and at most +1 result for that pair", () => {
+  const play = (complete: boolean) => ({ about: { isComplete: complete }, matchup: { batter: { id: 7 }, pitcher: { id: 8 } }, result: { event: "Ejection" } });
+  assert.deepEqual(lastUnfinishedPa("99", { allPlays: [play(true), play(false)] }), { game: "99", batter: "7", pitcher: "8", event: "Ejection" });
+  assert.equal(lastUnfinishedPa("99", { allPlays: [play(false), play(true)] }), undefined, "only the final play counts");
+  const u = [{ game: "99", batter: "7", pitcher: "8" }];
+  const m = (group: "batting" | "pitching", player: string, field: string, box: number, tot: number) => ({ group, player, field, boxScores: box, seasonTotals: tot });
+  const ok = [m("batting", "7", "plateAppearances", 10, 11), m("batting", "7", "strikeouts", 2, 3), m("pitching", "8", "battersFaced", 20, 21), m("pitching", "8", "strikeouts", 5, 6)];
+  assert.equal(explainUnfinished(ok, u).unexplained.length, 0);
+  // Too much, the wrong player, a negative difference or a result without a PA are not explained.
+  assert.equal(explainUnfinished([m("batting", "7", "plateAppearances", 10, 12)], u).unexplained.length, 1);
+  assert.equal(explainUnfinished([m("batting", "6", "plateAppearances", 10, 11)], u).unexplained.length, 1);
+  assert.equal(explainUnfinished([m("batting", "7", "plateAppearances", 10, 11), m("batting", "7", "walks", 3, 2)], u).unexplained.length, 2);
+  assert.equal(explainUnfinished([m("batting", "7", "strikeouts", 2, 3)], u).unexplained.length, 1);
+  assert.equal(explainUnfinished([m("batting", "7", "plateAppearances", 10, 11), m("batting", "7", "strikeouts", 2, 3), m("batting", "7", "walks", 1, 2)], u).unexplained.length, 3);
+});
+
+test("D-031 verdict: match, reconciled or stop; totals issues and one-sided players always stop", () => {
+  const exact = compareSeasonTotals(boxes(), totals(), "high-a", 2014);
+  assert.equal(verdict(exact, exact, []), "match");
+  const s = boxes();
+  addBoxBatch(s, batch([], [{ recordKey: "game:14", code: "inconsistent-game", message: "held" }]));
+  const primary = compareSeasonTotals(s, totals({ pa: 12 }), "high-a", 2014);
+  const raw = { teams: { home: { players: { ID1: { person: { id: 1 }, stats: { batting: { plateAppearances: 3 } } } } } } };
+  const after = compareSeasonTotals(withHeldGames(s, [raw]), totals({ pa: 12 }), "high-a", 2014);
+  assert.equal(verdict(primary, after, []), "reconciled");
+  assert.equal(verdict(primary, after, after.mismatches.concat([{ group: "batting", player: "1", field: "walks", boxScores: 0, seasonTotals: 1 }])), "stop");
+  const real = season("pitchingSeason", "4", "high-a", pit(3, 1, 0, 0));
+  const oneSided = compareSeasonTotals(withHeldGames(s, [raw]), totals({ pa: 12, extra: [real] }), "high-a", 2014);
+  assert.equal(verdict(primary, oneSided, []), "stop");
+  const t = totals({ pa: 12 });
+  t.issues.push({ recordKey: "battingSeason:x", code: "invalid-record", message: "bad" });
+  assert.equal(verdict(compareSeasonTotals(s, t, "high-a", 2014), after, []), "stop");
 });
