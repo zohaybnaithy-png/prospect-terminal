@@ -12,7 +12,7 @@ import {
   type HitterCounts,
 } from "../src/analytics/grade/data";
 import { features, featureContext, fitGammaLog, fitLogistic, fitTiers, gradeOf, design, fitScaler, shrinkRates, solveSpd } from "../src/analytics/grade/model";
-import { auc, brier, calibrationDeciles, judge, spearman, splitRows, validateRole, type SplitResult } from "../src/analytics/grade/validate";
+import { auc, binomialQuantile, brier, calibrationDeciles, judge, spearman, splitRows, validateRole, type SplitResult } from "../src/analytics/grade/validate";
 import { rng } from "../src/analytics/similarity/profiles";
 import { syntheticGradeRows } from "./grade-synthetic";
 import { parseArgs } from "./grade-validate";
@@ -123,6 +123,23 @@ test("measures: Brier, AUC with ties, Spearman, calibration deciles", () => {
   assert.equal(cal[0].observed, 0);
 });
 
+test("D-032 calibration: a decile passes within ±5 points or inside its 95% binomial sampling interval", () => {
+  // Exact binomial quantiles: Binomial(10, 0.5) has P(X ≤ 1) = 0.0107, P(X ≤ 2) = 0.0547; P(X ≤ 8) = 0.989.
+  assert.equal(binomialQuantile(10, 0.5, 0.025), 2);
+  assert.equal(binomialQuantile(10, 0.5, 0.975), 8);
+  assert.equal(binomialQuantile(5, 0, 0.5), 0);
+  assert.equal(binomialQuantile(5, 1, 0.5), 5);
+  // 100 rows per decile at p = 0.5: the interval is about 40–60, so 58 passes although it is 8 points off; 70 fails.
+  const p = new Array(1000).fill(0.5);
+  const y = (share: number) => Array.from({ length: 1000 }, (_, i) => (i % 100 < share ? 1 : 0));
+  const near = calibrationDeciles(p, y(58));
+  assert.ok(near.every((c) => c.ok && c.observed === 58 && c.lo <= 41 && c.hi >= 59), JSON.stringify(near[0]));
+  assert.ok(calibrationDeciles(p, y(70)).every((c) => !c.ok));
+  // Within ±5 passes even when the sampling interval is narrower (large n, extreme p).
+  const big = calibrationDeciles(new Array(100_000).fill(0.02), Array.from({ length: 100_000 }, (_, i) => (i % 100 < 6 ? 1 : 0)));
+  assert.ok(big.every((c) => c.ok && c.hi < 6));
+});
+
 test("tiers: 0 is 20, knots from MLB outcomes, interpolation, 80 above the top; equal knots keep the lowest grade", () => {
   const t = fitTiers(Array.from({ length: 1000 }, (_, i) => i));
   assert.equal(gradeOf(0, t), 20);
@@ -152,8 +169,8 @@ const fake = (o: { lo: number; gap: number; g: number; c: number; cov: number; b
   brierImprovement: { point: o.lo + 0.01, lo: o.lo, hi: o.lo + 0.02 }, topInputs: [],
   subgroups: [{ dimension: "level", group: "aa", n: 100, biasTiers: o.bias, judged: true }, { dimension: "level", group: "aaa", n: 5, biasTiers: 9, judged: false }],
   sets: [
-    { set: "grade", brier: 0.1, auc: 0.8, calibration: [], maxCalibrationGap: o.gap, spearman: o.g, maeTiers: 1 },
-    { set: "baseline-c", brier: 0.11, auc: 0.7, calibration: [], maxCalibrationGap: 3, spearman: o.c, maeTiers: 1 },
+    { set: "grade", brier: 0.1, auc: 0.8, calibration: [], maxCalibrationGap: o.gap, calibrated: o.gap <= 5, spearman: o.g, maeTiers: 1 },
+    { set: "baseline-c", brier: 0.11, auc: 0.7, calibration: [], maxCalibrationGap: 3, calibrated: true, spearman: o.c, maeTiers: 1 },
   ] as SplitResult["sets"],
 });
 
@@ -161,7 +178,7 @@ test("§7 verdict: Grade, P(MLB) only or no Grade; unjudged subgroups never deci
   const good = { lo: 0.001, gap: 4, g: 0.6, c: 0.5, cov: 0.8, bias: 0.5 };
   assert.equal(judge([fake(good), fake(good)]).verdict, "Grade");
   assert.equal(judge([fake(good), fake({ ...good, lo: -0.001 })]).verdict, "no Grade");
-  assert.equal(judge([fake(good), fake({ ...good, gap: 5.1 })]).verdict, "no Grade", "calibration is part of criterion 1");
+  assert.equal(judge([fake(good), fake({ ...good, gap: 5.1 })]).verdict, "no Grade", "calibration (D-032) is part of criterion 1");
   assert.equal(judge([fake(good), fake({ ...good, g: 0.4 })]).verdict, "P(MLB) only");
   assert.equal(judge([fake(good), fake({ ...good, cov: 0.9 })]).verdict, "P(MLB) only");
   assert.equal(judge([fake(good), fake({ ...good, bias: -1.2 })]).verdict, "P(MLB) only");

@@ -84,7 +84,10 @@ export const TIER_UNIT = 5;
 
 /** §7 criteria. */
 export const GRADE_CRITERIA = {
-  /** Calibration: every decile of predicted P(MLB) within this many points (probability × 100) of observed. */
+  /**
+   * Calibration (D-032, owner 2026-11-30): every decile of predicted P(MLB) within this many points (probability × 100)
+   * of observed, or inside the decile's 95% sampling interval (Binomial(n, mean predicted)).
+   */
   calibrationPoints: 5,
   coverage: [0.75, 0.85] as const,
   /** Subgroup mean signed error, in tier units. */
