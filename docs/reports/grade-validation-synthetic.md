@@ -14,7 +14,7 @@ Draft round is not an input (owner decision open). Nothing here is shown on the 
 
 | # | Criterion | Pass | Detail |
 |---|---|---|---|
-| 1 | P(MLB) beats baseline (c) on Brier (90% interval > 0) and is calibrated (every decile within ±5 points) | no | A: Δ 0.0198 [0.0142, 0.0257], max gap 14.4; B: Δ 0.0199 [0.0128, 0.0266], max gap 9.6 |
+| 1 | P(MLB) beats baseline (c) on Brier (90% interval > 0) and is calibrated (every decile within ±5 points or its 95% sampling interval, D-032) | no | A: Δ 0.0198 [0.0142, 0.0257], max gap 14.4, deciles failing 3; B: Δ 0.0199 [0.0128, 0.0266], max gap 9.6, deciles failing 1 |
 | 2 | Expected value beats baseline (c) on Spearman correlation | yes | A: 0.619 vs 0.552; B: 0.588 vs 0.503 |
 | 3 | 80% intervals contain 75–85% of outcomes | yes | A: 82.3%; B: 80.3% |
 | 4 | No judged subgroup (≥ 30 rows) off by more than one tier on average | yes | A: worst level aa -0.53; B: worst level single-a -0.29 |
@@ -30,20 +30,20 @@ Training rows 5416; test rows 1573 (1177 players; 1169 rows of players with trai
 | (b) level + age | 0.1507 | 0.811 | 16.0 | 0.481 | 2.16 |
 | (c) level + age + OPS / K−BB% | 0.1344 | 0.853 | 11.6 | 0.552 | 1.88 |
 
-Calibration (Grade model, P(MLB) by decile, points). At this test size a perfectly calibrated model passes the ±5-point check in 43% of simulations (diagnostic, not a criterion):
+Calibration (Grade model, P(MLB) by decile, points; D-032: within ±5 or inside the 95% sampling interval). At this test size a perfectly calibrated model passes this check in 81% of simulations (diagnostic, not a criterion):
 
-| Decile | n | Predicted | Observed |
-|---:|---:|---:|---:|
-| 1 | 157 | 0.4 | 0.0 |
-| 2 | 157 | 1.6 | 0.6 |
-| 3 | 157 | 3.3 | 1.9 |
-| 4 | 158 | 6.0 | 4.4 |
-| 5 | 157 | 9.8 | 15.3 |
-| 6 | 157 | 15.3 | 14.6 |
-| 7 | 158 | 24.8 | 39.2 |
-| 8 | 157 | 37.1 | 39.5 |
-| 9 | 157 | 56.7 | 68.8 |
-| 10 | 158 | 86.2 | 87.3 |
+| Decile | n | Predicted | Observed | 95% interval | Pass |
+|---:|---:|---:|---:|---|---|
+| 1 | 157 | 0.4 | 0.0 | 0.0–1.9 | yes |
+| 2 | 157 | 1.6 | 0.6 | 0.0–3.8 | yes |
+| 3 | 157 | 3.3 | 1.9 | 0.6–6.4 | yes |
+| 4 | 158 | 6.0 | 4.4 | 2.5–10.1 | yes |
+| 5 | 157 | 9.8 | 15.3 | 5.7–14.6 | no |
+| 6 | 157 | 15.3 | 14.6 | 10.2–21.0 | yes |
+| 7 | 158 | 24.8 | 39.2 | 18.4–31.6 | no |
+| 8 | 157 | 37.1 | 39.5 | 29.9–44.6 | yes |
+| 9 | 157 | 56.7 | 68.8 | 49.0–64.3 | no |
+| 10 | 158 | 86.2 | 87.3 | 80.4–91.1 | yes |
 
 Subgroups (mean expected Grade − actual Grade, tier units; judged at ≥ 30 rows):
 
@@ -88,20 +88,20 @@ Training rows 8158; test rows 1590 (1179 players; 1160 rows of players with trai
 | (b) level + age | 0.1602 | 0.772 | 10.3 | 0.426 | 2.20 |
 | (c) level + age + OPS / K−BB% | 0.1434 | 0.822 | 10.3 | 0.503 | 1.91 |
 
-Calibration (Grade model, P(MLB) by decile, points). At this test size a perfectly calibrated model passes the ±5-point check in 49% of simulations (diagnostic, not a criterion):
+Calibration (Grade model, P(MLB) by decile, points; D-032: within ±5 or inside the 95% sampling interval). At this test size a perfectly calibrated model passes this check in 77% of simulations (diagnostic, not a criterion):
 
-| Decile | n | Predicted | Observed |
-|---:|---:|---:|---:|
-| 1 | 159 | 0.5 | 0.6 |
-| 2 | 159 | 1.5 | 2.5 |
-| 3 | 159 | 3.1 | 2.5 |
-| 4 | 159 | 5.6 | 8.2 |
-| 5 | 159 | 9.6 | 13.8 |
-| 6 | 159 | 16.2 | 25.8 |
-| 7 | 159 | 25.5 | 26.4 |
-| 8 | 159 | 40.5 | 42.8 |
-| 9 | 159 | 63.2 | 66.7 |
-| 10 | 159 | 88.3 | 84.9 |
+| Decile | n | Predicted | Observed | 95% interval | Pass |
+|---:|---:|---:|---:|---|---|
+| 1 | 159 | 0.5 | 0.6 | 0.0–1.9 | yes |
+| 2 | 159 | 1.5 | 2.5 | 0.0–3.8 | yes |
+| 3 | 159 | 3.1 | 2.5 | 0.6–6.3 | yes |
+| 4 | 159 | 5.6 | 8.2 | 2.5–9.4 | yes |
+| 5 | 159 | 9.6 | 13.8 | 5.0–14.5 | yes |
+| 6 | 159 | 16.2 | 25.8 | 10.7–22.0 | no |
+| 7 | 159 | 25.5 | 26.4 | 18.9–32.1 | yes |
+| 8 | 159 | 40.5 | 42.8 | 32.7–48.4 | yes |
+| 9 | 159 | 63.2 | 66.7 | 55.3–70.4 | yes |
+| 10 | 159 | 88.3 | 84.9 | 83.0–93.1 | yes |
 
 Subgroups (mean expected Grade − actual Grade, tier units; judged at ≥ 30 rows):
 
@@ -148,7 +148,7 @@ Largest standardized inputs:
 
 | # | Criterion | Pass | Detail |
 |---|---|---|---|
-| 1 | P(MLB) beats baseline (c) on Brier (90% interval > 0) and is calibrated (every decile within ±5 points) | no | A: Δ 0.0066 [0.0019, 0.0113], max gap 8.2; B: Δ 0.0098 [0.0054, 0.0145], max gap 4.3 |
+| 1 | P(MLB) beats baseline (c) on Brier (90% interval > 0) and is calibrated (every decile within ±5 points or its 95% sampling interval, D-032) | no | A: Δ 0.0066 [0.0019, 0.0113], max gap 8.2, deciles failing 1; B: Δ 0.0098 [0.0054, 0.0145], max gap 4.3, deciles failing 0 |
 | 2 | Expected value beats baseline (c) on Spearman correlation | yes | A: 0.561 vs 0.529; B: 0.571 vs 0.532 |
 | 3 | 80% intervals contain 75–85% of outcomes | yes | A: 79.3%; B: 78.8% |
 | 4 | No judged subgroup (≥ 30 rows) off by more than one tier on average | no | A: worst level aaa -1.13; B: worst level aaa -1.64 |
@@ -164,20 +164,20 @@ Training rows 5485; test rows 1592 (1176 players; 1211 rows of players with trai
 | (b) level + age | 0.1465 | 0.785 | 11.3 | 0.426 | 2.37 |
 | (c) level + age + OPS / K−BB% | 0.1268 | 0.850 | 6.4 | 0.529 | 1.87 |
 
-Calibration (Grade model, P(MLB) by decile, points). At this test size a perfectly calibrated model passes the ±5-point check in 44% of simulations (diagnostic, not a criterion):
+Calibration (Grade model, P(MLB) by decile, points; D-032: within ±5 or inside the 95% sampling interval). At this test size a perfectly calibrated model passes this check in 81% of simulations (diagnostic, not a criterion):
 
-| Decile | n | Predicted | Observed |
-|---:|---:|---:|---:|
-| 1 | 159 | 0.5 | 0.6 |
-| 2 | 159 | 1.8 | 0.0 |
-| 3 | 159 | 3.6 | 3.1 |
-| 4 | 159 | 6.0 | 8.8 |
-| 5 | 160 | 9.8 | 9.4 |
-| 6 | 159 | 15.2 | 19.5 |
-| 7 | 159 | 23.4 | 24.5 |
-| 8 | 159 | 39.0 | 42.1 |
-| 9 | 159 | 60.5 | 58.5 |
-| 10 | 160 | 85.0 | 76.9 |
+| Decile | n | Predicted | Observed | 95% interval | Pass |
+|---:|---:|---:|---:|---|---|
+| 1 | 159 | 0.5 | 0.6 | 0.0–1.9 | yes |
+| 2 | 159 | 1.8 | 0.0 | 0.0–3.8 | yes |
+| 3 | 159 | 3.6 | 3.1 | 1.3–6.9 | yes |
+| 4 | 159 | 6.0 | 8.8 | 2.5–10.1 | yes |
+| 5 | 160 | 9.8 | 9.4 | 5.6–14.4 | yes |
+| 6 | 159 | 15.2 | 19.5 | 10.1–20.8 | yes |
+| 7 | 159 | 23.4 | 24.5 | 17.0–30.2 | yes |
+| 8 | 159 | 39.0 | 42.1 | 31.4–46.5 | yes |
+| 9 | 159 | 60.5 | 58.5 | 52.8–67.9 | yes |
+| 10 | 160 | 85.0 | 76.9 | 79.4–90.6 | no |
 
 Subgroups (mean expected Grade − actual Grade, tier units; judged at ≥ 30 rows):
 
@@ -219,20 +219,20 @@ Training rows 8288; test rows 1611 (1196 players; 1262 rows of players with trai
 | (b) level + age | 0.1409 | 0.802 | 10.2 | 0.452 | 2.24 |
 | (c) level + age + OPS / K−BB% | 0.1221 | 0.855 | 7.9 | 0.532 | 1.77 |
 
-Calibration (Grade model, P(MLB) by decile, points). At this test size a perfectly calibrated model passes the ±5-point check in 51% of simulations (diagnostic, not a criterion):
+Calibration (Grade model, P(MLB) by decile, points; D-032: within ±5 or inside the 95% sampling interval). At this test size a perfectly calibrated model passes this check in 82% of simulations (diagnostic, not a criterion):
 
-| Decile | n | Predicted | Observed |
-|---:|---:|---:|---:|
-| 1 | 161 | 0.5 | 0.0 |
-| 2 | 161 | 1.7 | 1.9 |
-| 3 | 161 | 3.4 | 4.3 |
-| 4 | 161 | 5.9 | 5.6 |
-| 5 | 161 | 9.4 | 11.2 |
-| 6 | 161 | 14.1 | 16.8 |
-| 7 | 161 | 21.7 | 21.7 |
-| 8 | 161 | 34.7 | 36.6 |
-| 9 | 161 | 53.4 | 57.8 |
-| 10 | 162 | 82.7 | 84.0 |
+| Decile | n | Predicted | Observed | 95% interval | Pass |
+|---:|---:|---:|---:|---|---|
+| 1 | 161 | 0.5 | 0.0 | 0.0–1.9 | yes |
+| 2 | 161 | 1.7 | 1.9 | 0.0–3.7 | yes |
+| 3 | 161 | 3.4 | 4.3 | 0.6–6.2 | yes |
+| 4 | 161 | 5.9 | 5.6 | 2.5–9.9 | yes |
+| 5 | 161 | 9.4 | 11.2 | 5.0–14.3 | yes |
+| 6 | 161 | 14.1 | 16.8 | 8.7–19.9 | yes |
+| 7 | 161 | 21.7 | 21.7 | 15.5–28.0 | yes |
+| 8 | 161 | 34.7 | 36.6 | 27.3–42.2 | yes |
+| 9 | 161 | 53.4 | 57.8 | 46.0–60.9 | yes |
+| 10 | 162 | 82.7 | 84.0 | 76.5–88.3 | yes |
 
 Subgroups (mean expected Grade − actual Grade, tier units; judged at ≥ 30 rows):
 
@@ -289,7 +289,7 @@ Draft round is not an input (owner decision open). Nothing here is shown on the 
 
 | # | Criterion | Pass | Detail |
 |---|---|---|---|
-| 1 | P(MLB) beats baseline (c) on Brier (90% interval > 0) and is calibrated (every decile within ±5 points) | no | A: Δ -0.0001 [-0.0011, 0.0010], max gap 7.9; B: Δ -0.0016 [-0.0026, -0.0006], max gap 9.5 |
+| 1 | P(MLB) beats baseline (c) on Brier (90% interval > 0) and is calibrated (every decile within ±5 points or its 95% sampling interval, D-032) | no | A: Δ -0.0001 [-0.0011, 0.0010], max gap 7.9, deciles failing 1; B: Δ -0.0016 [-0.0026, -0.0006], max gap 9.5, deciles failing 3 |
 | 2 | Expected value beats baseline (c) on Spearman correlation | no | A: 0.038 vs -0.029; B: -0.006 vs 0.010 |
 | 3 | 80% intervals contain 75–85% of outcomes | yes | A: 81.4%; B: 79.4% |
 | 4 | No judged subgroup (≥ 30 rows) off by more than one tier on average | yes | A: worst bats S -0.46; B: worst level aaa -0.89 |
@@ -305,20 +305,20 @@ Training rows 5393; test rows 1557 (1173 players; 1186 rows of players with trai
 | (b) level + age | 0.1693 | 0.474 | 11.5 | -0.028 | 3.30 |
 | (c) level + age + OPS / K−BB% | 0.1693 | 0.477 | 7.8 | -0.029 | 3.30 |
 
-Calibration (Grade model, P(MLB) by decile, points). At this test size a perfectly calibrated model passes the ±5-point check in 23% of simulations (diagnostic, not a criterion):
+Calibration (Grade model, P(MLB) by decile, points; D-032: within ±5 or inside the 95% sampling interval). At this test size a perfectly calibrated model passes this check in 66% of simulations (diagnostic, not a criterion):
 
-| Decile | n | Predicted | Observed |
-|---:|---:|---:|---:|
-| 1 | 155 | 18.6 | 21.3 |
-| 2 | 156 | 20.7 | 22.4 |
-| 3 | 156 | 21.8 | 15.4 |
-| 4 | 155 | 22.7 | 26.5 |
-| 5 | 156 | 23.4 | 23.7 |
-| 6 | 156 | 24.2 | 23.1 |
-| 7 | 155 | 25.0 | 18.1 |
-| 8 | 156 | 25.9 | 17.9 |
-| 9 | 156 | 27.0 | 22.4 |
-| 10 | 156 | 29.1 | 22.4 |
+| Decile | n | Predicted | Observed | 95% interval | Pass |
+|---:|---:|---:|---:|---|---|
+| 1 | 155 | 18.6 | 21.3 | 12.9–25.2 | yes |
+| 2 | 156 | 20.7 | 22.4 | 14.7–26.9 | yes |
+| 3 | 156 | 21.8 | 15.4 | 15.4–28.2 | yes |
+| 4 | 155 | 22.7 | 26.5 | 16.1–29.7 | yes |
+| 5 | 156 | 23.4 | 23.7 | 16.7–30.1 | yes |
+| 6 | 156 | 24.2 | 23.1 | 17.9–30.8 | yes |
+| 7 | 155 | 25.0 | 18.1 | 18.1–32.3 | yes |
+| 8 | 156 | 25.9 | 17.9 | 19.2–32.7 | no |
+| 9 | 156 | 27.0 | 22.4 | 20.5–34.0 | yes |
+| 10 | 156 | 29.1 | 22.4 | 21.8–36.5 | yes |
 
 Subgroups (mean expected Grade − actual Grade, tier units; judged at ≥ 30 rows):
 
@@ -363,20 +363,20 @@ Training rows 8136; test rows 1557 (1171 players; 1137 rows of players with trai
 | (b) level + age | 0.1735 | 0.497 | 6.7 | 0.005 | 3.26 |
 | (c) level + age + OPS / K−BB% | 0.1736 | 0.495 | 7.6 | 0.010 | 3.26 |
 
-Calibration (Grade model, P(MLB) by decile, points). At this test size a perfectly calibrated model passes the ±5-point check in 18% of simulations (diagnostic, not a criterion):
+Calibration (Grade model, P(MLB) by decile, points; D-032: within ±5 or inside the 95% sampling interval). At this test size a perfectly calibrated model passes this check in 64% of simulations (diagnostic, not a criterion):
 
-| Decile | n | Predicted | Observed |
-|---:|---:|---:|---:|
-| 1 | 155 | 18.8 | 23.9 |
-| 2 | 156 | 20.5 | 29.5 |
-| 3 | 156 | 21.6 | 18.6 |
-| 4 | 155 | 22.4 | 25.8 |
-| 5 | 156 | 23.1 | 21.8 |
-| 6 | 156 | 23.7 | 26.3 |
-| 7 | 155 | 24.5 | 20.0 |
-| 8 | 156 | 25.2 | 17.3 |
-| 9 | 156 | 26.5 | 20.5 |
-| 10 | 156 | 28.8 | 19.2 |
+| Decile | n | Predicted | Observed | 95% interval | Pass |
+|---:|---:|---:|---:|---|---|
+| 1 | 155 | 18.8 | 23.9 | 12.9–25.2 | yes |
+| 2 | 156 | 20.5 | 29.5 | 14.1–26.9 | no |
+| 3 | 156 | 21.6 | 18.6 | 15.4–28.2 | yes |
+| 4 | 155 | 22.4 | 25.8 | 16.1–29.0 | yes |
+| 5 | 156 | 23.1 | 21.8 | 16.7–30.1 | yes |
+| 6 | 156 | 23.7 | 26.3 | 17.3–30.8 | yes |
+| 7 | 155 | 24.5 | 20.0 | 18.1–31.6 | yes |
+| 8 | 156 | 25.2 | 17.3 | 18.6–32.1 | no |
+| 9 | 156 | 26.5 | 20.5 | 19.9–33.3 | yes |
+| 10 | 156 | 28.8 | 19.2 | 21.8–35.9 | no |
 
 Subgroups (mean expected Grade − actual Grade, tier units; judged at ≥ 30 rows):
 
@@ -423,7 +423,7 @@ Largest standardized inputs:
 
 | # | Criterion | Pass | Detail |
 |---|---|---|---|
-| 1 | P(MLB) beats baseline (c) on Brier (90% interval > 0) and is calibrated (every decile within ±5 points) | no | A: Δ -0.0010 [-0.0015, -0.0002], max gap 10.8; B: Δ 0.0003 [-0.0001, 0.0007], max gap 8.0 |
+| 1 | P(MLB) beats baseline (c) on Brier (90% interval > 0) and is calibrated (every decile within ±5 points or its 95% sampling interval, D-032) | no | A: Δ -0.0010 [-0.0015, -0.0002], max gap 10.8, deciles failing 3; B: Δ 0.0003 [-0.0001, 0.0007], max gap 8.0, deciles failing 1 |
 | 2 | Expected value beats baseline (c) on Spearman correlation | no | A: -0.039 vs -0.014; B: 0.030 vs 0.069 |
 | 3 | 80% intervals contain 75–85% of outcomes | yes | A: 78.8%; B: 77.8% |
 | 4 | No judged subgroup (≥ 30 rows) off by more than one tier on average | yes | A: worst level aaa -0.33; B: worst age vs level younger than −1 y -0.43 |
@@ -439,20 +439,20 @@ Training rows 5512; test rows 1610 (1191 players; 1135 rows of players with trai
 | (b) level + age | 0.1561 | 0.507 | 7.4 | -0.036 | 3.32 |
 | (c) level + age + OPS / K−BB% | 0.1560 | 0.519 | 6.1 | -0.014 | 3.31 |
 
-Calibration (Grade model, P(MLB) by decile, points). At this test size a perfectly calibrated model passes the ±5-point check in 25% of simulations (diagnostic, not a criterion):
+Calibration (Grade model, P(MLB) by decile, points; D-032: within ±5 or inside the 95% sampling interval). At this test size a perfectly calibrated model passes this check in 68% of simulations (diagnostic, not a criterion):
 
-| Decile | n | Predicted | Observed |
-|---:|---:|---:|---:|
-| 1 | 161 | 19.2 | 21.7 |
-| 2 | 161 | 20.3 | 21.1 |
-| 3 | 161 | 20.9 | 23.0 |
-| 4 | 161 | 21.5 | 18.6 |
-| 5 | 161 | 22.0 | 20.5 |
-| 6 | 161 | 22.6 | 11.8 |
-| 7 | 161 | 23.1 | 23.0 |
-| 8 | 161 | 23.8 | 15.5 |
-| 9 | 161 | 24.5 | 18.6 |
-| 10 | 161 | 26.0 | 18.0 |
+| Decile | n | Predicted | Observed | 95% interval | Pass |
+|---:|---:|---:|---:|---|---|
+| 1 | 161 | 19.2 | 21.7 | 13.0–25.5 | yes |
+| 2 | 161 | 20.3 | 21.1 | 14.3–26.7 | yes |
+| 3 | 161 | 20.9 | 23.0 | 14.9–27.3 | yes |
+| 4 | 161 | 21.5 | 18.6 | 15.5–28.0 | yes |
+| 5 | 161 | 22.0 | 20.5 | 15.5–28.6 | yes |
+| 6 | 161 | 22.6 | 11.8 | 16.1–29.2 | no |
+| 7 | 161 | 23.1 | 23.0 | 16.8–29.8 | yes |
+| 8 | 161 | 23.8 | 15.5 | 17.4–30.4 | no |
+| 9 | 161 | 24.5 | 18.6 | 18.0–31.1 | yes |
+| 10 | 161 | 26.0 | 18.0 | 19.3–32.9 | no |
 
 Subgroups (mean expected Grade − actual Grade, tier units; judged at ≥ 30 rows):
 
@@ -494,20 +494,20 @@ Training rows 8257; test rows 1595 (1179 players; 1256 rows of players with trai
 | (b) level + age | 0.1771 | 0.501 | 6.4 | 0.065 | 3.14 |
 | (c) level + age + OPS / K−BB% | 0.1770 | 0.513 | 7.3 | 0.069 | 3.14 |
 
-Calibration (Grade model, P(MLB) by decile, points). At this test size a perfectly calibrated model passes the ±5-point check in 28% of simulations (diagnostic, not a criterion):
+Calibration (Grade model, P(MLB) by decile, points; D-032: within ±5 or inside the 95% sampling interval). At this test size a perfectly calibrated model passes this check in 69% of simulations (diagnostic, not a criterion):
 
-| Decile | n | Predicted | Observed |
-|---:|---:|---:|---:|
-| 1 | 159 | 19.0 | 19.5 |
-| 2 | 160 | 19.9 | 15.0 |
-| 3 | 159 | 20.5 | 24.5 |
-| 4 | 160 | 21.0 | 26.3 |
-| 5 | 159 | 21.5 | 20.1 |
-| 6 | 160 | 22.0 | 30.0 |
-| 7 | 159 | 22.4 | 23.3 |
-| 8 | 160 | 22.9 | 19.4 |
-| 9 | 159 | 23.5 | 27.7 |
-| 10 | 160 | 24.5 | 23.8 |
+| Decile | n | Predicted | Observed | 95% interval | Pass |
+|---:|---:|---:|---:|---|---|
+| 1 | 159 | 19.0 | 19.5 | 13.2–25.2 | yes |
+| 2 | 160 | 19.9 | 15.0 | 13.8–26.3 | yes |
+| 3 | 159 | 20.5 | 24.5 | 14.5–27.0 | yes |
+| 4 | 160 | 21.0 | 26.3 | 15.0–27.5 | yes |
+| 5 | 159 | 21.5 | 20.1 | 15.1–28.3 | yes |
+| 6 | 160 | 22.0 | 30.0 | 15.6–28.8 | no |
+| 7 | 159 | 22.4 | 23.3 | 16.4–28.9 | yes |
+| 8 | 160 | 22.9 | 19.4 | 16.9–29.4 | yes |
+| 9 | 159 | 23.5 | 27.7 | 17.0–30.2 | yes |
+| 10 | 160 | 24.5 | 23.8 | 18.1–31.3 | yes |
 
 Subgroups (mean expected Grade − actual Grade, tier units; judged at ≥ 30 rows):
 

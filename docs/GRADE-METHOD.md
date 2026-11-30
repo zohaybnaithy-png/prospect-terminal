@@ -105,7 +105,7 @@ Offline, seeded, one script, one Markdown report, the synthetic check first (as 
 
 Per role:
 1. P(MLB) beats baseline (c) on Brier score in both forward splits (90% bootstrap interval of the improvement > 0) and
-   is calibrated (every decile within ±5 points of observed).
+   is calibrated: every decile within ±5 points of observed, or inside that decile's 95% sampling interval (D-032).
 2. Expected value beats baseline (c) on Spearman correlation in both splits.
 3. 80% intervals contain 75–85% of outcomes.
 4. No subgroup in §6.5 is off by more than one tier on average.
@@ -178,13 +178,15 @@ The approved method (D-029) leaves these details to the implementation. They are
 above 0) and on Spearman, and the intervals cover ≈ 80%. With outcomes independent of the inputs it beats nothing
 (criterion 1 fails, "no Grade"). So the pipeline finds a real signal and does not invent one.
 
-**Calibration criterion (owner decision, before the real-data run).** Criterion 1 also requires every decile of
-P(MLB) within ±5 points of observed. At the test sizes the splits are expected to have (estimated ≈ 1,500 rows per role and split from the 2026 level sizes, as in the synthetic data; so
-≈ 150 per decile), the sampling error of a decile's observed rate is about ±4 points near 50%. The report includes a
-simulation: a *perfectly calibrated* model passes the check in only 43–51% of simulations per split, about 20–25% for
-both splits. As approved, criterion 1 would usually reject a correct model. Options:
-1. Keep it as approved (expect "no Grade" even for a well-calibrated model).
-2. **Recommended:** a decile passes when it is within ±5 points **or** within its 95% sampling interval
-   (binomial, at the decile's mean predicted P(MLB)).
-3. Fewer bins (quintiles) with the same ±5 points.
-The real-data run waits for this decision and for T-505.
+**Calibration criterion — decided (D-032, 2026-11-30).** Criterion 1 required every decile of P(MLB) within ±5
+points of observed. At the expected test sizes (≈ 150 rows per decile) the sampling error of a decile's observed rate
+is about ±4 points near 50%, and a *perfectly calibrated* model passed that check in only 43–51% of simulations per
+split (≈ 20–25% for both). The owner chose: a decile passes when it is within ±5 points **or** inside its 95%
+sampling interval (exact binomial at the decile's mean predicted P(MLB)). A perfectly calibrated model now passes in
+77–82% of simulations per split (≈ 60–65% for both); the report prints this rate for every split.
+
+**Synthetic result under D-032.** The planted-signal model still misses calibration in 1–3 deciles in three of the
+four role × split cases (largest gap 14 points, hitters split A), so the synthetic verdict is "no Grade" for both
+roles: the model ranks well (criteria 2–4 mostly pass) but its P(MLB) is not calibrated for test players who are new in
+the test seasons (the §10 grouping rule makes every test player new). This is reported as found, not tuned; the
+real-data run decides. The real-data run waits for T-505.

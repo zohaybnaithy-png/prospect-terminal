@@ -177,15 +177,14 @@ Proposal: docs/GRADE-METHOD.md. A statistical Grade (expected MLB value over six
 validated against past cohorts' outcomes, so it depends on ingesting past MiLB seasons and MLB careers (T-501) and on
 licensing for public display (T-601). Two-stage regularized regression (P(MLB) × value given MLB), forward-in-time
 validation against level/age/OPS baselines. No code or ingestion until the owner approves §9. Next: T-501 sizing estimate.
-### T-409 Grade validation (offline) — `in-review` (branch `claude/t-409-grade-validation`; D-029)
+### T-409 Grade validation (offline) — `done` (PR #55, merged 2026-11-30; calibration rule D-032)
 Validation code per GRADE-METHOD.md §6–§7 before any real data: `src/analytics/grade/` (rows from season-totals
 records, outcome value, shrunk rates, two-stage ridge model, baselines (a)–(c), measures, §7 verdict, report), CLI
 `scripts/grade-validate.ts` (`--synthetic [--null]`; `--records <file>` for the real run), tests `scripts/grade.test.ts`.
 Implementation choices fixed in §10; synthetic report docs/reports/grade-validation-synthetic.md. Nothing on the site.
-**Owner decisions before the real-data run** (§11): the calibration part of criterion 1 (a perfectly calibrated model
-passes it ≈ 20–25% of the time at these test sizes; recommended: ±5 points or within the decile's 95% interval), and
-draft round (still open). Real run after T-505: a read-only export of the season-totals and player records to the
-`--records` file (owner-run).
+Calibration criterion decided (D-032: ±5 points or the decile's 95% sampling interval). Synthetic verdict "no Grade"
+(calibration misses for test players new in the test seasons; §11). Still open: draft round. Real run after T-505:
+a read-only export of the season-totals and player records to the `--records` file (owner-run).
 
 ### T-404 Similarity methodology — `done` (owner-approved as proposed 2026-11-27, D-024)
 Method: docs/SIMILARITY-METHOD.md. Same-level, same-role, same-season profile similarity (shrunk, reliability-weighted

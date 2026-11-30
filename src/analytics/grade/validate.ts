@@ -81,18 +81,54 @@ export function spearman(a: number[], b: number[]) {
   return da && db ? num / Math.sqrt(da * db) : null;
 }
 
-/** Calibration by decile of predicted probability: mean predicted vs observed, in points (× 100). */
-export function calibrationDeciles(p: number[], y: number[]) {
+/** Smallest k with P(X ≤ k) ≥ q for X ~ Binomial(n, p) (exact, summed in log space). */
+export function binomialQuantile(n: number, p: number, q: number) {
+  if (p <= 0) return 0;
+  if (p >= 1) return n;
+  const lp = Math.log(p);
+  const lq = Math.log(1 - p);
+  let logC = 0; // log C(n, 0)
+  let cdf = 0;
+  for (let k = 0; k <= n; k++) {
+    if (k > 0) logC += Math.log(n - k + 1) - Math.log(k);
+    cdf += Math.exp(logC + k * lp + (n - k) * lq);
+    if (cdf >= q - 1e-12) return k;
+  }
+  return n;
+}
+
+export interface CalibrationDecile {
+  n: number;
+  /** Mean predicted P(MLB), points. */
+  predicted: number;
+  /** Observed share that reached MLB, points. */
+  observed: number;
+  /** 95% sampling interval of the observed share for a calibrated model (Binomial(n, mean predicted)), points. */
+  lo: number;
+  hi: number;
+  /** D-032: within ±5 points of predicted, or inside the 95% sampling interval. */
+  ok: boolean;
+}
+
+/**
+ * Calibration by decile of predicted probability, in points (× 100). A decile passes (D-032) when the observed share
+ * is within ±calibrationPoints of the mean predicted, or inside the 2.5–97.5% quantiles of Binomial(n, mean predicted).
+ */
+export function calibrationDeciles(p: number[], y: number[]): CalibrationDecile[] {
   const order = p.map((v, i) => i).sort((a, b) => p[a] - p[b]);
-  const out: { n: number; predicted: number; observed: number }[] = [];
+  const out: CalibrationDecile[] = [];
   for (let d = 0; d < 10; d++) {
     const idx = order.slice(Math.floor((d * order.length) / 10), Math.floor(((d + 1) * order.length) / 10));
     if (!idx.length) continue;
-    out.push({
-      n: idx.length,
-      predicted: (100 * idx.reduce((a, i) => a + p[i], 0)) / idx.length,
-      observed: (100 * idx.reduce((a, i) => a + y[i], 0)) / idx.length,
-    });
+    const n = idx.length;
+    const mean = idx.reduce((a, i) => a + p[i], 0) / n;
+    const hits = idx.reduce((a, i) => a + y[i], 0);
+    const lo = (100 * binomialQuantile(n, mean, 0.025)) / n;
+    const hi = (100 * binomialQuantile(n, mean, 0.975)) / n;
+    const predicted = 100 * mean;
+    const observed = (100 * hits) / n;
+    const ok = Math.abs(observed - predicted) <= GRADE_CRITERIA.calibrationPoints + 1e-9 || (observed >= lo - 1e-9 && observed <= hi + 1e-9);
+    out.push({ n, predicted, observed, lo, hi, ok });
   }
   return out;
 }
@@ -146,8 +182,10 @@ export interface SetResult {
   set: FeatureSet;
   brier: number;
   auc: number | null;
-  calibration: { n: number; predicted: number; observed: number }[];
+  calibration: CalibrationDecile[];
   maxCalibrationGap: number;
+  /** D-032: every decile passes. */
+  calibrated: boolean;
   spearman: number | null;
   maeTiers: number;
 }
@@ -174,8 +212,8 @@ export interface SplitResult {
   brierImprovement: { point: number; lo: number; hi: number };
   coverage: number;
   /**
-   * Diagnostic (not a criterion): the share of simulations in which a perfectly calibrated model passes the decile
-   * check at this test size (outcomes drawn as Bernoulli(predicted P(MLB)) for the same test rows).
+   * Diagnostic (not a criterion): the share of simulations in which a perfectly calibrated model passes the D-032
+   * decile check at this test size (outcomes drawn as Bernoulli(predicted P(MLB)) for the same test rows).
    */
   calibrationPassIfCalibrated: number;
   subgroups: Subgroup[];
@@ -209,6 +247,7 @@ function setResult(set: FeatureSet, preds: Prediction[], test: Example[], tiers:
     auc: auc(p, y),
     calibration: cal,
     maxCalibrationGap: Math.max(0, ...cal.map((c) => Math.abs(c.predicted - c.observed))),
+    calibrated: cal.every((c) => c.ok),
     spearman: spearman(preds.map((x) => x.expected), test.map((e) => e.value)),
     maeTiers: preds.reduce((a, x, i) => a + Math.abs(gradeOf(x.expected, tiers) - gradeOf(test[i].value, tiers)), 0) / Math.max(1, preds.length) / TIER_UNIT,
   };
@@ -284,13 +323,12 @@ export function validateSplit(all: GradeRow[], role: GradeRole, split: (typeof G
   diffs.sort((a, b) => a - b);
   const tail = (1 - GRADE_SETTINGS.improvementInterval) / 2;
 
-  // How often would a perfectly calibrated model pass the ±5-point decile check with this many test rows?
+  // How often would a perfectly calibrated model pass the D-032 decile check with this many test rows?
   let calPass = 0;
   const CAL_SIMS = 500;
   for (let k = 0; k < CAL_SIMS; k++) {
     const ySim = pG.map((p) => (rand() < p ? 1 : 0));
-    const gap = Math.max(0, ...calibrationDeciles(pG, ySim).map((c) => Math.abs(c.predicted - c.observed)));
-    if (gap <= GRADE_CRITERIA.calibrationPoints) calPass++;
+    if (calibrationDeciles(pG, ySim).every((c) => c.ok)) calPass++;
   }
 
   // 80% interval: bootstrap models over training players, outcome draws per test row, Grade quantiles.
@@ -365,7 +403,7 @@ export function validateIncomplete(all: GradeRow[], role: GradeRole): Incomplete
 export function judge(splits: SplitResult[]): Pick<RoleValidation, "criteria" | "verdict"> {
   const complete = splits.length === GRADE_SPLITS.length;
   const get = (s: SplitResult, set: FeatureSet) => s.sets.find((x) => x.set === set)!;
-  const c1 = complete && splits.every((s) => s.brierImprovement.lo > 0 && get(s, "grade").maxCalibrationGap <= GRADE_CRITERIA.calibrationPoints);
+  const c1 = complete && splits.every((s) => s.brierImprovement.lo > 0 && get(s, "grade").calibrated);
   const c2 = complete && splits.every((s) => (get(s, "grade").spearman ?? -Infinity) > (get(s, "baseline-c").spearman ?? Infinity));
   const c3 = complete && splits.every((s) => s.coverage >= GRADE_CRITERIA.coverage[0] && s.coverage <= GRADE_CRITERIA.coverage[1]);
   const c4 = complete && splits.every((s) => s.subgroups.filter((g) => g.judged).every((g) => Math.abs(g.biasTiers) <= GRADE_CRITERIA.maxSubgroupBias));
@@ -373,9 +411,9 @@ export function judge(splits: SplitResult[]): Pick<RoleValidation, "criteria" | 
   const criteria = [
     {
       id: 1,
-      label: "P(MLB) beats baseline (c) on Brier (90% interval > 0) and is calibrated (every decile within ±5 points)",
+      label: "P(MLB) beats baseline (c) on Brier (90% interval > 0) and is calibrated (every decile within ±5 points or its 95% sampling interval, D-032)",
       pass: c1,
-      detail: splits.map((s) => `${s.split}: Δ ${fmt(s.brierImprovement.point)} [${fmt(s.brierImprovement.lo)}, ${fmt(s.brierImprovement.hi)}], max gap ${get(s, "grade").maxCalibrationGap.toFixed(1)}`).join("; ") || "no split",
+      detail: splits.map((s) => `${s.split}: Δ ${fmt(s.brierImprovement.point)} [${fmt(s.brierImprovement.lo)}, ${fmt(s.brierImprovement.hi)}], max gap ${get(s, "grade").maxCalibrationGap.toFixed(1)}, deciles failing ${get(s, "grade").calibration.filter((c) => !c.ok).length}`).join("; ") || "no split",
     },
     {
       id: 2,
@@ -436,9 +474,9 @@ export function renderGradeReport(results: RoleValidation[], meta: { source: str
       L.push("| Model | Brier | AUC | Max decile gap (pts) | Spearman | MAE (tiers) |", "|---|---:|---:|---:|---:|---:|");
       for (const x of s.sets)
         L.push(`| ${SET_LABEL[x.set]} | ${x.brier.toFixed(4)} | ${x.auc?.toFixed(3) ?? "—"} | ${x.maxCalibrationGap.toFixed(1)} | ${x.spearman?.toFixed(3) ?? "—"} | ${x.maeTiers.toFixed(2)} |`);
-      L.push("", `Calibration (Grade model, P(MLB) by decile, points). At this test size a perfectly calibrated model passes the ±${GRADE_CRITERIA.calibrationPoints}-point check in ${(100 * s.calibrationPassIfCalibrated).toFixed(0)}% of simulations (diagnostic, not a criterion):`, "");
-      L.push("| Decile | n | Predicted | Observed |", "|---:|---:|---:|---:|");
-      s.sets[0].calibration.forEach((c, i) => L.push(`| ${i + 1} | ${c.n} | ${c.predicted.toFixed(1)} | ${c.observed.toFixed(1)} |`));
+      L.push("", `Calibration (Grade model, P(MLB) by decile, points; D-032: within ±${GRADE_CRITERIA.calibrationPoints} or inside the 95% sampling interval). At this test size a perfectly calibrated model passes this check in ${(100 * s.calibrationPassIfCalibrated).toFixed(0)}% of simulations (diagnostic, not a criterion):`, "");
+      L.push("| Decile | n | Predicted | Observed | 95% interval | Pass |", "|---:|---:|---:|---:|---|---|");
+      s.sets[0].calibration.forEach((c, i) => L.push(`| ${i + 1} | ${c.n} | ${c.predicted.toFixed(1)} | ${c.observed.toFixed(1)} | ${c.lo.toFixed(1)}–${c.hi.toFixed(1)} | ${c.ok ? "yes" : "no"} |`));
       L.push("", "Subgroups (mean expected Grade − actual Grade, tier units; judged at ≥ 30 rows):", "");
       L.push("| Dimension | Group | n | Bias (tiers) |", "|---|---|---:|---:|");
       for (const g of s.subgroups) L.push(`| ${g.dimension} | ${g.group} | ${g.n} | ${g.biasTiers.toFixed(2)}${g.judged ? "" : " (not judged)"} |`);
