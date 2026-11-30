@@ -33,6 +33,7 @@ Reading: directory pages are CDN hits; a profile's first render costs 0.2–1.1 
 then serves from the CDN at ~100 ms. Use these as the "before" numbers for T-103 and later performance work.
 
 ## Recent work
+- 2026-11-30: Grade validation code (T-409): offline pipeline per GRADE-METHOD.md §6–§7 with the synthetic check (planted signal found, null finds nothing). Owner decision needed before the real run: the decile calibration criterion rejects a perfectly calibrated model ≈ 75–80% of the time at these test sizes (§11).
 - 2026-11-29: Snapshot export writes rows in one canonical order (the loaders have no ORDER BY), so re-exports of the same data give the same files and snapshot id. Expect the snapshot id to change once on the next build. Stale `in-review` task statuses (T-301–T-304, T-503) corrected to `done`.
 - 2026-11-29: D-031 reconciliation rule accepted; T-504 done (six level-seasons pass). Next: T-505 migration + preview on the Neon test branch (owner-run, approval).
 - 2026-11-29: Completeness check on 4 more level-seasons (one per level). Every difference is explained by held box-score games or by 2 game-ending ejection PAs the season totals count as strikeouts; owner decision on a reconciliation rule pending.
