@@ -128,3 +128,63 @@ T-601 (licensing).
    outcomes "P(MLB) only" and "no Grade".
 4. Confirm the order: nothing is ingested before the sizing estimate is approved, nothing is shown before the
    validation passes, and nothing is public before T-601.
+
+## 10. Implementation choices (fixed before any real-data run, T-409)
+
+The approved method (D-029) leaves these details to the implementation. They are fixed in
+`src/analytics/grade/config.ts` before any real data exists, and may not be changed after seeing real-data results
+(any change goes through the owner, like the T-406 choices for similarity).
+
+- **Rows** (`src/analytics/grade/data.ts`): one per player, MiLB level (the four full-season levels), season and
+  role, from the season-totals records (D-030). A row needs ≥ 100 PA / BF (§5). Rows of players with MLB time in this
+  role in an *earlier* season are excluded (rehab assignments); MLB time in the same season is allowed (the outcome
+  window starts the next season). MLB data starts in 2013, so this exclusion cannot see pre-2013 MLB time.
+- **Outcome** (§3): per MLB season, hitters `(wOBA-like points − PA × league rate) / 1.25 + 20 runs per 600 PA`
+  (weights BB 0.69, HBP 0.72, 1B 0.88, 2B 1.25, 3B 1.58, HR 2.03; the league rate is that MLB season's, from the same
+  data), plus C +12.5, SS +7.5, CF +2.5 runs per 650 PA by primary position. Pitchers
+  `(IP × league FIP-like rate − (13·HR + 3·(BB+HBP) − 2·K)) / 9 + 1.0 run per 9 IP`. The six-season total is floored
+  at 0. "Reached MLB" = any MLB PA (hitters) / BF (pitchers) in the window. The 2020 MLB season counts as recorded.
+- **Age**: on June 30 of the season, minus the level-season median of players with a birth date (≥ 20, D-020).
+- **Shrinkage** of the §4 rates (K%, BB%, ISO, BABIP, SB per time on first for hitters; K%, BB%, HR/BF, BABIP for
+  pitchers): toward the level-season mean, strength from that level-season's own rows by the method of moments
+  (true variance = between-player variance − sampling variance). Season totals have no per-game data, so the
+  split-half constants of the similarity profiles cannot be used. BF per appearance is not shrunk.
+- **Trajectory**: the same player's largest-sample row of the same role in the previous season — has-previous, level
+  step, and the change in K% and BB%.
+- **Model**: standardized inputs; ridge penalty 1 on every coefficient but the intercept, in both stages. Stage (b)
+  fits `value + 1 run` (so a zero outcome is positive) with a gamma log-link regression; E[value | MLB] subtracts it.
+  Baselines (a)–(c) use the same two-stage model with their inputs only. Draft round is not an input (open).
+- **Tiers** (§3): knots at these percentiles of the six-season outcome among training rows that reached MLB:
+  10th → 35, 25th → 40, 45th → 45, 65th → 50, 80th → 55, 90th → 60, 97th → 70, 99.5th → 80; 0 → 20; linear between.
+  One tier unit = 5 points.
+- **Splits** (§6.1): grouped by player with the training set left as it is: a player who has any training row is not
+  a test player (their test-season rows are dropped and counted in the report). The alternative — removing test
+  players from training — selects training players on what they did in the test seasons, which leaks future
+  information; on synthetic data it biased P(MLB) downward.
+- **Interval** (§4, criterion 3): 100 bootstrap models over training players, 400 outcome draws per test row
+  (reached ~ Bernoulli(P(MLB)), value ~ Gamma). About 70% of outcomes are exactly "no MLB" (Grade 20), so coverage uses
+  the randomized PIT for discrete outcomes; a plain "inside the 10th–90th percentile" count would cover nearly every
+  no-MLB outcome and read 90%+ for any model.
+- **Subgroups** (criterion 4): mean of (expected Grade over the predictive draws − actual Grade). The Grade of the
+  mean value is not used: one star dominates a group's mean.
+- **Criterion 1 interval**: 1,000 bootstrap resamples of test players for Brier(c) − Brier(Grade), 90% interval.
+- **Incomplete cohorts** (§6.4): 2021 rows, P(MLB) within the seasons that exist (2022–2026), trained on 2012–2019
+  with the same window; reported, not judged.
+
+## 11. Synthetic check (T-409) and a decision for the owner
+
+`node --import tsx scripts/grade-validate.ts --synthetic [--null]`; report: docs/reports/grade-validation-synthetic.md
+(fictional data only). With planted signal, the Grade model beats baseline (c) on Brier in both splits (90% interval
+above 0) and on Spearman, and the intervals cover ≈ 80%. With outcomes independent of the inputs it beats nothing
+(criterion 1 fails, "no Grade"). So the pipeline finds a real signal and does not invent one.
+
+**Calibration criterion (owner decision, before the real-data run).** Criterion 1 also requires every decile of
+P(MLB) within ±5 points of observed. At the test sizes the splits are expected to have (estimated ≈ 1,500 rows per role and split from the 2026 level sizes, as in the synthetic data; so
+≈ 150 per decile), the sampling error of a decile's observed rate is about ±4 points near 50%. The report includes a
+simulation: a *perfectly calibrated* model passes the check in only 43–51% of simulations per split, about 20–25% for
+both splits. As approved, criterion 1 would usually reject a correct model. Options:
+1. Keep it as approved (expect "no Grade" even for a well-calibrated model).
+2. **Recommended:** a decile passes when it is within ±5 points **or** within its 95% sampling interval
+   (binomial, at the decile's mean predicted P(MLB)).
+3. Fewer bins (quintiles) with the same ±5 points.
+The real-data run waits for this decision and for T-505.

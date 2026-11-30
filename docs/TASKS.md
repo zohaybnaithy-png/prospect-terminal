@@ -177,6 +177,16 @@ Proposal: docs/GRADE-METHOD.md. A statistical Grade (expected MLB value over six
 validated against past cohorts' outcomes, so it depends on ingesting past MiLB seasons and MLB careers (T-501) and on
 licensing for public display (T-601). Two-stage regularized regression (P(MLB) × value given MLB), forward-in-time
 validation against level/age/OPS baselines. No code or ingestion until the owner approves §9. Next: T-501 sizing estimate.
+### T-409 Grade validation (offline) — `in-review` (branch `claude/t-409-grade-validation`; D-029)
+Validation code per GRADE-METHOD.md §6–§7 before any real data: `src/analytics/grade/` (rows from season-totals
+records, outcome value, shrunk rates, two-stage ridge model, baselines (a)–(c), measures, §7 verdict, report), CLI
+`scripts/grade-validate.ts` (`--synthetic [--null]`; `--records <file>` for the real run), tests `scripts/grade.test.ts`.
+Implementation choices fixed in §10; synthetic report docs/reports/grade-validation-synthetic.md. Nothing on the site.
+**Owner decisions before the real-data run** (§11): the calibration part of criterion 1 (a perfectly calibrated model
+passes it ≈ 20–25% of the time at these test sizes; recommended: ±5 points or within the decile's 95% interval), and
+draft round (still open). Real run after T-505: a read-only export of the season-totals and player records to the
+`--records` file (owner-run).
+
 ### T-404 Similarity methodology — `done` (owner-approved as proposed 2026-11-27, D-024)
 Method: docs/SIMILARITY-METHOD.md. Same-level, same-role, same-season profile similarity (shrunk, reliability-weighted
 z-scores incl. age vs level; weighted Euclidean; top 5). Descriptive, not a projection.
@@ -236,6 +246,7 @@ Run in order, reporting after each step:
   canonical order, so the same data always gives the same files and snapshot id; a test shows that no view model,
   profile, analytics view or similar-players list depends on row order (scripts/vercel.test.ts, 1c). The live
   (database) mode keeps the read order, which the same test shows does not change any output.
+- `scripts/deploy-rehearsal.test.ts` "no build while a data refresh is running…" failed once in a loaded local full `npm test` (2026-11-30: "not healthy after 1s"), passed 3/3 alone. Same treatment as the watchdog test: watch in CI; harden only its timing margins if it recurs.
 - `staleTimes` experimental, prefetch classification depends on Next internals (VERCEL.md M1) — watch on Next upgrades.
 - Unused demo-era tables (`news_items`, `highlights`, `prospect_scores`, `conferences`) — keep until a migration is approved.
 - Deprecated transitive dev deps (`@esbuild-kit/*` via drizzle-kit) — update when upstream fixes.
