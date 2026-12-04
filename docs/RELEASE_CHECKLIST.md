@@ -24,6 +24,9 @@ PRODUCTION-READINESS.md "Staged rehearsal". This file is the one to follow.
 ## C. Promotion `staging` → `main` (owner approval required; not yet done for this architecture)
 
 Blocked until docs/TASKS.md T-601 (data licensing) is resolved, or the owner explicitly accepts a private/non-public production.
+Run `node --import tsx scripts/promotion-check.ts` first (read-only): it verifies the exact staging commit, checks
+that `main` fast-forwards and no merge halt is open, lists what in the range matters for Production (migrations, the
+build guard, configuration) and prints the owner-only items below. Exit 0 = nothing blocked, ready for the owner.
 - [ ] Owner approval recorded in the PR.
 - [ ] Production env reviewed (`deploy/vercel-env.example`): `PT_DATA_SOURCE=snapshot`, read-only snapshot credential, indexing decision (`PT_INDEXING`), analytics.
 - [ ] Staging verified at the exact commit being promoted (section B).
