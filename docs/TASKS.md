@@ -232,6 +232,11 @@ Run in order, reporting after each step:
 2. A read-only preview of every season: MiLB 2012–2019 and 2021, MLB 2013–2026.
 3. The apply, with explicit approval.
 ### T-502 In-season automatic refresh — `needs-approval` (Vercel deploy hook + scheduler secret)
+### T-603 Promotion check staging → main — `in-review` (branch `claude/promotion-check`)
+Read-only `scripts/promotion-check.ts` (+ support, tests) for RELEASE_CHECKLIST.md C: verifies the staging commit,
+fast-forward, merge halt, range notes (migration 0004 is not read by the site; the build guard needs
+`PT_DATA_SOURCE=snapshot` on Production), and lists owner-only items (env, protection, plan, approval, licensing).
+Never merges, deploys or reads environment variables. Recognizes D-033 (private Production accepted).
 ### T-601 Data licensing — `blocked` (legal decision; hard launch blocker)
 ### T-602 Privacy notice + retention, error monitoring, production verification — `blocked` on T-601
 
