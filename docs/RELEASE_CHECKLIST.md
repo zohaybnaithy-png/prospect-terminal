@@ -24,6 +24,7 @@ PRODUCTION-READINESS.md "Staged rehearsal". This file is the one to follow.
 ## C. Promotion `staging` → `main` (owner approval required; not yet done for this architecture)
 
 Blocked until docs/TASKS.md T-601 (data licensing) is resolved, or the owner explicitly accepts a private/non-public production.
+**D-033 (2026-12-03): the owner accepted a private Production** (protection on, indexing off, no public domain).
 Run `node --import tsx scripts/promotion-check.ts` first (read-only): it verifies the exact staging commit, checks
 that `main` fast-forwards and no merge halt is open, lists what in the range matters for Production (migrations, the
 build guard, configuration) and prints the owner-only items below. Exit 0 = nothing blocked, ready for the owner.

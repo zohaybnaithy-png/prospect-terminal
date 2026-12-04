@@ -236,7 +236,7 @@ Run in order, reporting after each step:
 Read-only `scripts/promotion-check.ts` (+ support, tests) for RELEASE_CHECKLIST.md C: verifies the staging commit,
 fast-forward, merge halt, range notes (migration 0004 is not read by the site; the build guard needs
 `PT_DATA_SOURCE=snapshot` on Production), and lists owner-only items (env, protection, plan, approval, licensing).
-Never merges, deploys or reads environment variables.
+Never merges, deploys or reads environment variables. Recognizes D-033 (private Production accepted).
 ### T-601 Data licensing — `blocked` (legal decision; hard launch blocker)
 ### T-602 Privacy notice + retention, error monitoring, production verification — `blocked` on T-601
 

@@ -18,6 +18,8 @@ export interface PromotionInput {
   licensingStatus: string | null;
   /** The merge halt file exists (an unexplained staging failure is open). */
   mergeHalt: boolean;
+  /** The owner accepted a private Production before licensing (D-033 in docs/DECISIONS.md). */
+  privateProductionAccepted?: boolean;
 }
 
 export type ItemState = "ok" | "blocked" | "owner";
@@ -84,7 +86,13 @@ export function evaluatePromotion(i: PromotionInput): { verdict: "ready-for-owne
   items.push(
     licensed
       ? { id: "licensing", state: "ok", text: "Data licensing (T-601) resolved." }
-      : {
+      : i.privateProductionAccepted
+        ? {
+            id: "licensing",
+            state: "ok",
+            text: `Data licensing (T-601) is ${i.licensingStatus ?? "unknown"}; the owner accepted a PRIVATE Production (D-033): Deployment Protection on, indexing off, no public domain.`,
+          }
+        : {
           id: "licensing",
           state: "owner",
           text: `Data licensing (T-601) is ${i.licensingStatus ?? "unknown"}: only a private Production (Deployment Protection on, indexing off) is possible, and only if the owner explicitly accepts it.`,

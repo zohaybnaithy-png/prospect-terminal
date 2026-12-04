@@ -61,6 +61,7 @@ function main() {
     changed: git("diff", "--name-only", "origin/main", "origin/staging").out.split("\n").filter(Boolean),
     stagingVerification: verification(stagingSha, file),
     licensingStatus: taskStatus(git("show", "origin/staging:docs/TASKS.md").out, "T-601"),
+    privateProductionAccepted: /^\| D-033 \| \*\*Private Production accepted/m.test(git("show", "origin/staging:docs/DECISIONS.md").out),
     mergeHalt: existsSync(path.join(homedir(), ".claude", "prospect-terminal-dev-loop", "merge-halt")),
   };
   const result = evaluatePromotion(input);

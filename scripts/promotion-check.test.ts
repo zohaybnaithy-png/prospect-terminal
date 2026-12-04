@@ -35,6 +35,10 @@ test("owner items are never marked done by the check; licensing is ok only when 
   for (const id of ["env", "protection", "plan", "approval", "after"]) assert.equal(r.items.find((x) => x.id === id)!.state, "owner", id);
   assert.match(r.items.find((x) => x.id === "licensing")!.text, /private Production/);
   assert.equal(evaluatePromotion({ ...base, licensingStatus: "done" }).items.find((x) => x.id === "licensing")!.state, "ok");
+  const priv = evaluatePromotion({ ...base, privateProductionAccepted: true }).items.find((x) => x.id === "licensing")!;
+  assert.equal(priv.state, "ok");
+  assert.match(priv.text, /PRIVATE Production \(D-033\).*indexing off/);
+  assert.equal(evaluatePromotion({ ...base, privateProductionAccepted: true }).items.find((x) => x.id === "protection")!.state, "owner", "protection is still the owner's to confirm");
 });
 
 test("range notes: migrations, the build guard, config and dependencies; nothing for ordinary files", () => {
