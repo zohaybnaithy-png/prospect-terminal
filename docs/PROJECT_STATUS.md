@@ -1,8 +1,9 @@
 # Project status
 
-Last updated: 2026-11-25. Read this first, then docs/TASKS.md.
+Last updated: 2026-12-07. Read this first, then docs/TASKS.md.
 
 ## Current state
+- 2026-12-07: staging `182d76e` (PR #57 promotion check) verified 33/33 (`dpl_HYTUzxW6H7XkPf5s1WoFtjLhnsYk`, snapshot `eafb38a0abe8`). Release PR #58 (staging → main, private Production D-033) opened with the promotion report; its only ⛔ item is the local merge-halt file, which the owner must remove. Milestone 7 (launch polish by 2026-12-31) added to TASKS.md.
 - `staging` = `04c446b` (PRs #22–#36 and #38 merged: through T-104 docs, T-105 guarded merge, T-202 watchlist, T-204 organization pages, T-205 typeahead, T-206 directory compare picks, T-207 pages without JavaScript, T-305 golden note). `main` = `edc0084`, untouched.
 - `staging` Preview `dpl_3awSNJ1y9h8bJEDoj9bpuZSMT5Nb` passes `verify:preview` 33/33: snapshot mode, views on,
   5 levels, snapshot `7efabf4a38dd`, Deployment Protection on. (Earlier staging builds used snapshot `3aa112749316`;

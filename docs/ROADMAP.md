@@ -53,3 +53,10 @@ Goal: agents can ship safely and quickly. Mostly done.
 - Vercel plan suitable for the intended use (Hobby is non-commercial).
 - Privacy notice, log retention, error monitoring, production verification run (docs/RELEASE_CHECKLIST.md).
 - Accounts (only if watchlists/sharing need them).
+
+## Milestone 7 — Launch polish (December 2026)
+
+Goal: a private Production (D-033) that works well by 2026-12-31. Error/edge states, a read-only post-deploy
+check, offseason as-of labels, directory payload trim, season leaders by level, a final QA pass, then the release
+refresh. Weekly targets and the working regimen are in docs/TASKS.md (Milestone 7). Public launch still waits on
+data licensing (T-601).
