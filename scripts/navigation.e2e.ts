@@ -8,7 +8,7 @@
  * What it proves, through Next.js's real router, proxy and header layers (Vercel emulated with
  * VERCEL=1 and an unreachable DATABASE_URL, as in scripts/cdn-cache.e2e.ts):
  * - first visit to a page = one RSC request; revisits within the stale time, Back and Forward = none;
- *   hovering a link = none (prefetch stays off);
+ *   passing over a link = none; resting on it = one prefetch of that page, and the click = none (D-034);
  * - query parameters, directory filters, search and the selected level stay consistent with what is
  *   rendered across cached navigations and history;
  * - the pending hint appears only after its delay on a slow navigation, never shifts layout, and
@@ -28,6 +28,7 @@ import { rmSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page, type Request } from "playwright-core";
+import { INTENT_DWELL_MS } from "../src/components/ui/app-link";
 import { writeSnapshotDir } from "../src/services/competition/snapshot-store";
 import { CDN_CACHE_VALUE } from "../src/lib/cdn-cache";
 import { scaleSnapshot } from "./milb-scale-support";
@@ -254,19 +255,37 @@ const seen = (t: Tracked) => t.requests.map((r) => `${r.path}${r.search}${r.rsc 
 // ---- tests --------------------------------------------------------------------------------------
 
 describe("router cache", () => {
-  test("first visit = one RSC request; hover, cached revisits, Back and Forward = none", async () => {
+  test("first visit = one RSC request; passing over links, cached revisits, Back and Forward = none; resting = one prefetch", async () => {
     const t = await open();
     try {
       await t.page.goto(`${base}/`, { waitUntil: "networkidle" });
 
+      // A pointer passing over a link (shorter than the intent dwell, D-034) makes no request.
+      t.reset();
+      await tab(t.page, "Players").hover();
+      await t.page.waitForTimeout(INTENT_DWELL_MS / 3);
+      await t.page.mouse.move(2, 600); // empty page margin
+      await t.page.waitForTimeout(600);
+      assert.deepEqual(seen(t), [], "passing over a link makes no request");
+
+      // Resting on it prefetches that one page once; the click then needs no server request.
       t.reset();
       await tab(t.page, "Players").hover();
       await t.page.waitForTimeout(600);
-      assert.deepEqual(seen(t), [], "hovering a link makes no request (prefetch off)");
-
+      // Next.js 16 prefetches a dynamic page as its route shell (Next-Router-Prefetch) plus its data (RSC).
+      assert.deepEqual(
+        t.requests.map((r) => `${r.path}${r.prefetch ? " [prefetch]" : r.rsc ? " [rsc]" : ""}`).sort(),
+        ["/players [prefetch]", "/players [rsc]"],
+        "intent: one prefetch of the hovered page only (shell + data)",
+      );
       t.reset();
       await clickTo(t, tab(t.page, "Players"), pathIs("/players"));
-      assert.deepEqual(rscRequests(t).map((r) => r.path), ["/players"], "first visit: exactly one RSC request");
+      assert.deepEqual(seen(t), [], "click after intent prefetch: no request");
+
+      // A click without a rest: exactly one RSC request, no prefetch.
+      t.reset();
+      await clickTo(t, tab(t.page, "Orgs"), pathIs("/orgs"));
+      assert.deepEqual(rscRequests(t).map((r) => r.path), ["/orgs"], "first visit: exactly one RSC request");
       assert.equal(t.requests.filter((r) => r.prefetch).length, 0, "no prefetch requests");
 
       t.reset();

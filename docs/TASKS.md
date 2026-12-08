@@ -222,6 +222,14 @@ Regimen (owner, 2026-12-07: "finish the website working nicely by the end of 202
   **Dec 29–31** freeze: only fixes; refresh release PR #58 (staging → main) with a fresh promotion check.
 - No new methodology, ingestion, environment, Production or paid-service changes inside this milestone.
 
+### T-708 Faster clicks: prefetch on intent — `in-review` (branch `claude/speed-intent-prefetch`; owner merges: amends D-006 and its guard tests)
+Owner, 2026-12-08: Production feels "a little slow". Measured: compressed pages are small (17–56 KB) and the region is
+`pdx1`; cached pages answer in ~90 ms, but every click is an uncached function request (profiles 0.6–0.9 s on staging,
+~0.1–0.25 s locally; cold starts ~2.6 s). D-034: links prefetch on intent (150 ms rest or touch), so the click usually
+finds the page ready. Evidence: navigation e2e 21/21 (passing over = none; rest = one prefetch of that page; click after
+it = no request; cached revisits, history and the pending hint unchanged), unit 66/66 for the guard tests, lint,
+typecheck, build. Remaining slowness = cold starts (an idle private site scales to zero); options in PROJECT_STATUS.
+
 ### T-701 Error and edge-state sweep — `in-review` (branch `claude/t-701-edge-states`)
 Every route answers bad input honestly instead of a 500 or a blank page: unknown `?level=`, unknown player id,
 unknown org slug, `/compare` with 0/1/5 ids or ids from different levels, `/watchlist?ids=` with junk, empty search.
