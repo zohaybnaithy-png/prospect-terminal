@@ -245,7 +245,7 @@ checks `/health` ready, one directory page per level, one profile, Deployment Pr
 refused), `x-robots-tag`/robots indexing off; sends the bypass header only to the given `*.vercel.app` host, never
 prints it. Turns RELEASE_CHECKLIST "after" items into one command. Never deploys or changes anything.
 
-### T-703 Offseason clarity — `in-review` (branch `claude/t-703-offseason-clarity`, risk low)
+### T-703 Offseason clarity — `done` (PR #62, guarded merge 2026-12-08, staging verified 33/33)
 The 2026 season is over; pages must not read as if games are current. Where a page shows "last 7/14/30 days",
 recent results or the score strip, state the as-of date ("2026 season final · through Sep 13" / AFL "through
 Nov 15") so a December visitor reads windows as end-of-season. No change to Momentum values or windows.
@@ -257,16 +257,26 @@ under the level picker; profiles say "season final, stats through …" and "Last
 "2026 season final"; the "Live data" tag is now "Real data". Found: the AFL snapshot stops at Oct 31 with 20 later
 games unloaded (data refresh is owner-gated ingestion), so the AFL honestly reads as not final.
 
-### T-704 Directory payload trim — `ready` (risk medium)
+### T-704 Directory payload trim — `dropped` (measured 2026-12-08: not worth it; reopen only with new evidence)
 `/players` HTML is ~390 KB per level page. Measure HTML + RSC bytes per page; cut duplication (e.g. row data sent
 twice, unused columns in the payload) without changing what is shown. Report before/after bytes and warm timings
 from `verify:preview`; no regressions on other pages.
+Measured (local snapshot build, `/players?level=aaa`): 375 KB raw HTML but only 47 KB gzip / 30 KB brotli on the
+wire. The largest duplication (one inline star SVG per row) is 43 KB raw yet saves ~1 KB gzip / 0.25 KB brotli,
+because repetition compresses away. Byte trimming cannot make pages feel faster; the time is server work and cold
+starts. Also measured: loading all five level snapshots takes ~0.2 s locally (AAA 60–80 ms, AFL 2–4 ms), a small
+part of the ~2.6 s cold start, so lazy per-level loading is not worth its complexity either.
 
-### T-705 Season leaders by level — `ready` (risk low)
+### T-705 Season leaders by level — `in-review` (branch `claude/t-705-leaders`, risk low)
 A `/leaders?level=` page: top 10 per stat (hitters AVG/OBP/SLG/OPS/HR/SB/BB%/K%; pitchers ERA/WHIP/K%/BB%/K-BB%/IP)
 with the level's qualification threshold stated, built from the same per-level season lines as the directory
 (no cross-level blending). Linked from the header and the home Recent Leaders card. Snapshot mode, CDN-cached like
 the directory, works without JavaScript.
+Done: `src/services/leaders.ts` + `/leaders?level=`. Qualification = the minor leagues' published 2.7 PA / 0.8 IP
+per game played by the player's latest roster team at the level (stated on the page with the example threshold);
+counting stats (HR, SB, IP) need no minimum and skip zeros; ties share a rank. Header "Leaders" link, "Season
+leaders →" on the home Recent Leaders card, CDN-cached like the directory (`CDN_CACHED_ROUTES`). Tests:
+`scripts/leaders.test.ts`.
 
 ### T-706 Final QA pass — `ready` after T-701..T-705 (risk low)
 qa-engineer run on the staging Preview: every route at desktop and mobile widths, keyboard navigation, a11y scan,

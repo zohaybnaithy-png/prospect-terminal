@@ -38,6 +38,7 @@ export function AflRecentPerformers({
         <h2 id="performers-title">
           Recent Leaders <SourceTag kind="live" />
         </h2>
+        <Link href={`/leaders?level=${level}`}>Season leaders →</Link>
       </div>
       <div className="panel-controls">
         <div
