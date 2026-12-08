@@ -37,6 +37,11 @@ import { WhatChanged } from "@/components/analytics/what-changed";
 import { DevelopmentTimeline } from "@/components/analytics/development-timeline";
 import { timelineViews } from "@/analytics/trend-views";
 import { DevelopmentFingerprint } from "@/components/analytics/fingerprint";
+import { COMPARE_MAX, addToCompareLink } from "@/services/compare/query";
+import { WatchlistStar } from "@/components/watchlist/star-button";
+import { ageVsLevel, formatAgeVsLevel, levelAgeContext } from "@/services/players/level-age";
+import { similarView } from "@/services/players/similar";
+import { SimilarPlayers } from "@/components/player/similar-players";
 
 const windows = ["7d", "14d", "30d", "season"] as const;
 const ROLE_LABEL = { hitter: "Hitting", pitcher: "Pitching" } as const;
@@ -55,6 +60,7 @@ export function AflPlayerProfileView({
   analytics,
   level = "afl",
   presence = [],
+  compareIds = [],
 }: {
   profile: AflPlayerProfile;
   snapshot: AflSnapshot;
@@ -62,10 +68,14 @@ export function AflPlayerProfileView({
   level?: LevelId;
   /** Every level the player appears at this season (most recent first). */
   presence?: PlayerLevelPresence[];
+  /** Players already in a comparison (the profile URL's `ids`), for "Add to compare". */
+  compareIds?: string[];
 }) {
   const lvl = levelById(level);
   const { player, row, asOf } = profile;
   const season = profile.windows.season;
+  const ageCtx = levelAgeContext(snapshot);
+  const ageRel = ageVsLevel(player.birthDate, ageCtx);
   const hasBatting = season.batting !== null;
   const hasPitching = season.pitching !== null;
   // Lead with the player's primary role (pitchers first for P), matching the analytics view.
@@ -73,15 +83,24 @@ export function AflPlayerProfileView({
   const asOfLabel = asOf ? shortDate(asOf) : null;
   const battingLog = profile.gameLog.filter((g) => g.batting);
   const pitchingLog = profile.gameLog.filter((g) => g.pitching);
+  // Compare in the player's primary role at this level (the role the analytics view leads with).
+  const compareRole = analytics.roles[0]?.role ?? (hasPitching && !hasBatting ? "pitcher" : "hitter");
+  const compare = addToCompareLink(player.id, level, compareRole, compareIds);
   const sections = [
     ["Recent games", "recent"],
     ["Trend", "trend"],
     ["Splits by window", "windows"],
     ...(analytics.roles.length ? [["Percentiles", "percentiles"]] : []),
+    ["Similar players", "similar"],
     ["Game log", "game-log"],
     ["Levels", "levels"],
     ["Roster", "roster"],
   ];
+  // Similar so far this season (D-028), in the order the profile leads with; both roles for two-way players.
+  const similarRoles = orderByRole(pitcherFirst, ["hitter", "pitcher"] as ["hitter", "pitcher"]).filter((r) =>
+    r === "hitter" ? hasBatting : hasPitching,
+  );
+  const similar = similarRoles.map((r) => similarView(snapshot, level, player.id, r));
   const recent = profile.windows["14d"];
   const strips = [
     hasBatting && (
@@ -144,11 +163,34 @@ export function AflPlayerProfileView({
               </div>
             </nav>
           )}
+          <p className="profile-actions">
+            <WatchlistStar playerId={player.id} name={player.name} variant="labelled" />
+            <Link href={compare.href} className="button-link">
+              {compare.included
+                ? "View comparison"
+                : compare.full
+                  ? `Comparison full (${COMPARE_MAX}) — view`
+                  : "Add to compare"}
+            </Link>
+            {!compare.included && !compare.full && (
+              <span className="small-muted">
+                {lvl.short} {compareRole === "pitcher" ? "pitching" : "batting"} line
+              </span>
+            )}
+          </p>
           <dl className="bio-line">
             {row.age !== null && (
               <div title={asOfLabel ? `Age as of ${asOfLabel}` : undefined}>
                 <dt>Age</dt>
                 <dd>{row.age}</dd>
+              </div>
+            )}
+            {ageRel !== null && ageCtx.median !== null && (
+              <div
+                title={`Years older (+) or younger (−) than the median age (${ageCtx.median.toFixed(1)}) of the ${ageCtx.sample} players with a ${lvl.label} line this season`}
+              >
+                <dt>vs {lvl.short} median</dt>
+                <dd>{formatAgeVsLevel(ageRel)} yr</dd>
               </div>
             )}
             {(player.bats || player.throws) && (
@@ -337,6 +379,11 @@ export function AflPlayerProfileView({
           </div>
         </section>
       )}
+
+      <section id="similar" className="page-section">
+        <SectionTitle title={`Similar at ${lvl.label} so far this season`} />
+        <SimilarPlayers views={similar} level={level} playerId={player.id} />
+      </section>
 
       <section id="game-log" className="page-section">
         <SectionTitle title="Game log" />

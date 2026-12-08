@@ -1,7 +1,14 @@
 "use client";
 import Link from "@/components/ui/app-link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, useTransition, type MouseEvent } from "react";
+import {
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import type { Role } from "@/analytics/config";
 import {
   MIN_SAMPLE_OPTIONS,
@@ -14,14 +21,22 @@ import {
   type StatWindow,
 } from "@/services/players/directory";
 import {
+  AGE_MAX,
+  AGE_MIN,
   DIRECTORY_PAGE_SIZES,
   DIRECTORY_SORTS,
   QUERY_MAX_LENGTH,
+  STAT_FILTERS,
+  battingBabip,
+  battingIso,
   directorySearch,
   hasActiveFilters,
   pageList,
+  parseAge,
+  parseStatFilter,
   type DirectorySort,
   type DirectoryState,
+  type StatFilter,
 } from "@/services/players/directory-query";
 import { LEVELS, type LevelId } from "@/services/players/levels";
 import {
@@ -33,8 +48,15 @@ import {
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { PlayerLink } from "@/components/ui/entity-links";
 import { MomentumValue } from "@/components/analytics/momentum-parts";
+import { WatchlistStar } from "@/components/watchlist/star-button";
+import { COMPARE_MAX, COMPARE_MIN, compareHref } from "@/services/compare/query";
+import { orgHref } from "@/services/orgs/slug";
+import { formatAgeVsLevel } from "@/services/players/level-age-format";
 
 export type { DirectoryState } from "@/services/players/directory-query";
+
+/** The compare form's id: row checkboxes sit in the table and join it through their `form` attribute. */
+const COMPARE_FORM = "directory-compare";
 
 type Row = PlayerDirectoryRow;
 
@@ -71,11 +93,23 @@ function contextColumns(role: Role, short: string): Column<Row>[] {
     {
       key: "player",
       label: "Player",
-      render: (r) => <PlayerLink player={r} level={r.level} />,
+      render: (r) => (
+        <span className="player-cell">
+          <WatchlistStar playerId={r.id} name={r.name} />
+          <PlayerLink player={r} level={r.level} />
+        </span>
+      ),
     },
     momentumColumn(role, short),
     { key: "pos", label: "Pos", render: (r) => r.position },
     { key: "age", label: "Age", numeric: true, render: (r) => r.age ?? "—" },
+    {
+      key: "agerel",
+      label: "±Lvl",
+      title: "Age relative to the level: years older (+) or younger (−) than the median age of players with a 2026 line at the row's level",
+      numeric: true,
+      render: (r) => formatAgeVsLevel(r.ageVsLevel ?? null),
+    },
     {
       key: "lvl",
       label: "Lvl",
@@ -112,7 +146,9 @@ function contextColumns(role: Role, short: string): Column<Row>[] {
       title: "MLB parent organization from the latest source roster observation",
       render: (r) =>
         r.organization ? (
-          <span title={r.organization.name}>{r.organization.abbreviation}</span>
+          <Link href={orgHref(r.organization)} title={`${r.organization.name}: players at every level, by affiliate`}>
+            {r.organization.abbreviation}
+          </Link>
         ) : (
           "—"
         ),
@@ -149,6 +185,14 @@ function hitterColumns(short: string): Column<Row>[] {
     num("obp", "OBP", (r) => b(r).obp, formatRate),
     num("slg", "SLG", (r) => b(r).slg, formatRate),
     num("ops", "OPS", (r) => b(r).ops, formatRate),
+    num("iso", "ISO", (r) => battingIso(b(r)), formatRate, "Isolated power: SLG − AVG"),
+    num(
+      "babip",
+      "BABIP",
+      (r) => battingBabip(b(r)),
+      formatRate,
+      "Batting average on balls in play: (H − HR) / (AB − SO − HR + SF)",
+    ),
     num("bbp", "BB%", (r) => b(r).bbPct, formatPct),
     num("kp", "K%", (r) => b(r).kPct, formatPct),
   ];
@@ -179,6 +223,155 @@ function pitcherColumns(short: string): Column<Row>[] {
     num("bbp", "BB%", (r) => p(r).bbPct, formatPct),
     num("kbb", "K−BB%", kbb, formatPct),
   ];
+}
+
+const sameStatFilter = (a: StatFilter | null, b: StatFilter | null) =>
+  a === b || (a !== null && b !== null && a.stat === b.stat && a.op === b.op && a.value === b.value);
+
+/**
+ * Age bounds and one stat threshold. Inputs are local while editing and commit on change (selects),
+ * blur or Enter (numbers); the parent re-keys this on URL state so external changes reset it.
+ * Without JavaScript the fields submit with the GET form under the same names the server parses.
+ */
+function DepthFilters({
+  state,
+  commit,
+}: {
+  state: DirectoryState;
+  commit: (patch: Pick<DirectoryState, "minAge" | "maxAge" | "statFilter">) => void;
+}) {
+  const role = state.role;
+  const [minAge, setMinAge] = useState(state.minAge?.toString() ?? "");
+  const [maxAge, setMaxAge] = useState(state.maxAge?.toString() ?? "");
+  const [stat, setStat] = useState(state.statFilter?.stat ?? "");
+  const [op, setOp] = useState<string>(state.statFilter?.op ?? "gte");
+  const [value, setValue] = useState(state.statFilter?.value.toString() ?? "");
+  const apply = (next: { minAge?: string; maxAge?: string; stat?: string; op?: string; value?: string }) => {
+    const v = { minAge, maxAge, stat, op, value, ...next };
+    const patch = {
+      minAge: parseAge(v.minAge),
+      maxAge: parseAge(v.maxAge),
+      statFilter: parseStatFilter(role, v.stat, v.op, v.value),
+    };
+    // An out-of-range value is not applied (the previous threshold stays); an empty value clears.
+    if (v.stat && v.value.trim() && !patch.statFilter) patch.statFilter = state.statFilter;
+    if (
+      patch.minAge === state.minAge &&
+      patch.maxAge === state.maxAge &&
+      sameStatFilter(patch.statFilter, state.statFilter)
+    )
+      return;
+    commit(patch);
+  };
+  const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    apply({});
+  };
+  const def = stat ? STAT_FILTERS[role][stat] : undefined;
+  return (
+    <>
+      <div className="filter-group" role="group" aria-labelledby="directory-age-label">
+        <span id="directory-age-label">Age</span>
+        <div className="filter-inline">
+          <label>
+            <span className="sr-only">Minimum age</span>
+            <input
+              type="number"
+              name="minAge"
+              inputMode="numeric"
+              min={AGE_MIN}
+              max={AGE_MAX}
+              step={1}
+              placeholder="Min"
+              value={minAge}
+              onChange={(e) => setMinAge(e.target.value)}
+              onBlur={() => apply({})}
+              onKeyDown={onEnter}
+            />
+          </label>
+          <span aria-hidden="true">–</span>
+          <label>
+            <span className="sr-only">Maximum age</span>
+            <input
+              type="number"
+              name="maxAge"
+              inputMode="numeric"
+              min={AGE_MIN}
+              max={AGE_MAX}
+              step={1}
+              placeholder="Max"
+              value={maxAge}
+              onChange={(e) => setMaxAge(e.target.value)}
+              onBlur={() => apply({})}
+              onKeyDown={onEnter}
+            />
+          </label>
+        </div>
+      </div>
+      <div className="filter-group" role="group" aria-labelledby="directory-stat-label">
+        <span id="directory-stat-label">Stat filter</span>
+        <div className="filter-inline">
+          <label>
+            <span className="sr-only">Statistic</span>
+            <select
+              name="stat"
+              value={stat}
+              onChange={(e) => {
+                const next = e.target.value;
+                // Keep a typed value unless the unit changes (rate ↔ %) between two columns.
+                const same = !def || !next || def.pct === STAT_FILTERS[role][next].pct;
+                const nextValue = same ? value : "";
+                setStat(next);
+                setValue(nextValue);
+                apply({ stat: next, value: nextValue });
+              }}
+            >
+              <option value="">None</option>
+              {Object.entries(STAT_FILTERS[role]).map(([key, d]) => (
+                <option key={key} value={key}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="sr-only">Comparison</span>
+            <select
+              name="op"
+              value={op}
+              onChange={(e) => {
+                setOp(e.target.value);
+                apply({ op: e.target.value });
+              }}
+            >
+              <option value="gte">≥</option>
+              <option value="lte">≤</option>
+            </select>
+          </label>
+          <label>
+            <span className="sr-only">
+              Value{def?.pct ? " in percent (25 means 25%)" : ""}
+            </span>
+            <input
+              type="number"
+              name="value"
+              inputMode="decimal"
+              step="any"
+              min={def?.min}
+              max={def?.max}
+              placeholder={def?.pct ? "25" : def ? (def.max > 10 ? "4.00" : ".800") : "Value"}
+              title={def?.pct ? "Percent: 25 means 25%" : undefined}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              onBlur={() => apply({})}
+              onKeyDown={onEnter}
+            />
+          </label>
+        </div>
+      </div>
+    </>
+  );
 }
 
 /** Plain left clicks are handled in-app (with pending feedback); modified clicks open normally. */
@@ -246,6 +439,19 @@ export function PlayerDirectory({
     }
   }
 
+  // Players picked for /compare. They survive paging and filtering (the form submits this list, not
+  // only the boxes on screen) and are cleared when the level or role changes: a comparison is
+  // always one level and one role.
+  const scopeKey = `${state.level ?? ""}|${state.role}`;
+  const [picked, setPicked] = useState<string[]>([]);
+  const [pickedScope, setPickedScope] = useState(scopeKey);
+  if (pickedScope !== scopeKey) {
+    setPickedScope(scopeKey);
+    setPicked([]);
+  }
+  const togglePick = (id: string, on: boolean) =>
+    setPicked((p) => (on ? (p.includes(id) || p.length >= COMPARE_MAX ? p : [...p, id]) : p.filter((x) => x !== id)));
+
   const href = (patch: Partial<DirectoryState>) =>
     `/players${directorySearch({ ...state, page: 1, ...patch })}`;
   const navigate = (patch: Partial<DirectoryState>, replace = false) => {
@@ -278,7 +484,29 @@ export function PlayerDirectory({
     return cols.map((c) => ({ ...c, sortable: c.key in DIRECTORY_SORTS[state.role] }));
   }, [state.role, momentumShort]);
   const column = columns.find((c) => c.key === sort.key);
+  const pickColumn: Column<Row> = {
+    key: "pick",
+    label: "Cmp",
+    title: `Pick ${COMPARE_MIN}–${COMPARE_MAX} players at this level, then "Compare selected"`,
+    render: (r) => {
+      const checked = picked.includes(r.id);
+      return (
+        <input
+          type="checkbox"
+          className="compare-pick"
+          form={COMPARE_FORM}
+          name="ids"
+          value={r.id}
+          checked={checked}
+          disabled={!checked && picked.length >= COMPARE_MAX}
+          onChange={(e) => togglePick(r.id, e.currentTarget.checked)}
+          aria-label={`Compare ${r.name}`}
+        />
+      );
+    },
+  };
   const ranked: Column<Row>[] = [
+    ...(state.level ? [pickColumn] : []),
     {
       key: "rank",
       label: "#",
@@ -288,14 +516,28 @@ export function PlayerDirectory({
     ...columns,
   ];
   const active = hasActiveFilters(state);
-  const filterCount = [state.teamId, state.organizationId, state.position, state.minSample].filter(
-    Boolean,
-  ).length;
+  const filterCount = [
+    state.teamId,
+    state.organizationId,
+    state.position,
+    state.minSample,
+    state.minAge !== null || state.maxAge !== null,
+    state.statFilter,
+  ].filter(Boolean).length;
   const clear = () => {
     clearTimeout(timer.current);
     setText("");
     setSent("");
-    navigate({ query: "", teamId: "", organizationId: "", position: "", minSample: 0 });
+    navigate({
+      query: "",
+      teamId: "",
+      organizationId: "",
+      position: "",
+      minSample: 0,
+      minAge: null,
+      maxAge: null,
+      statFilter: null,
+    });
   };
   const roleLabel = state.role === "hitter" ? "hitters" : "pitchers";
 
@@ -331,7 +573,16 @@ export function PlayerDirectory({
                 key={r}
                 className="button-link"
                 aria-current={state.role === r ? "page" : undefined}
-                {...linkTo({ role: r, position: "", sort: state.sort?.key === "mom" ? state.sort : null })}
+                {...linkTo({
+                  role: r,
+                  position: "",
+                  sort: state.sort?.key === "mom" ? state.sort : null,
+                  // A threshold survives only when the other role has the same column (K%, BB%).
+                  statFilter:
+                    state.statFilter && Object.hasOwn(STAT_FILTERS[r], state.statFilter.stat)
+                      ? state.statFilter
+                      : null,
+                })}
               >
                 {r === "hitter" ? "Hitters" : "Pitchers"}
               </Link>
@@ -461,6 +712,18 @@ export function PlayerDirectory({
               ))}
             </select>
           </label>
+          <DepthFilters
+            key={[
+              state.role,
+              state.minAge,
+              state.maxAge,
+              state.statFilter?.stat,
+              state.statFilter?.op,
+              state.statFilter?.value,
+            ].join("|")}
+            state={state}
+            commit={(patch) => navigate(patch)}
+          />
           <label className="filter-group">
             <span>Stats</span>
             <select
@@ -521,6 +784,31 @@ export function PlayerDirectory({
         {sort.direction === "desc" ? " ↓" : " ↑"}
         {pending && <span className="updating"> · updating…</span>}
       </p>
+      {state.level ? (
+        <form
+          id={COMPARE_FORM}
+          className="directory-compare"
+          action="/compare"
+          method="get"
+          onSubmit={(e) => {
+            e.preventDefault();
+            startTransition(() => router.push(compareHref({ level: state.level || null, ids: picked, role: state.role })));
+          }}
+        >
+          <input type="hidden" name="level" value={state.level} />
+          {state.role === "pitcher" && <input type="hidden" name="role" value="pitchers" />}
+          <button type="submit" className="apply-button" disabled={picked.length > 0 && picked.length < COMPARE_MIN}>
+            Compare selected
+          </button>
+          <span className="directory-compare-hint" aria-live="polite">
+            {picked.length
+              ? `${picked.length} of ${COMPARE_MAX} picked${picked.length < COMPARE_MIN ? ` — pick at least ${COMPARE_MIN}` : ""}`
+              : `Tick ${COMPARE_MIN}–${COMPARE_MAX} players in the Cmp column`}
+          </span>
+        </form>
+      ) : (
+        <p className="directory-compare directory-compare-hint">Choose a level to compare players side by side.</p>
+      )}
       <DataTable
         rows={rows}
         columns={ranked}

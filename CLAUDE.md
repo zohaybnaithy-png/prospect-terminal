@@ -20,7 +20,7 @@ Scripts are in `package.json`; check it rather than assuming. There is no `db:ch
 - MiLB (ingestion + site integration): Triple-A/Double-A/High-A/Single-A = sportId 11/12/13/14, verified against `sports/{id}` names at runtime; leagues, affiliates and parent orgs (`parentOrgId` → sportId 1) are discovered per season, never hardcoded. Adapter `src/ingestion/sources/milb-stats-api.ts`, orchestrator `src/ingestion/milb-runner.ts`, CLI `npm run ingest:milb`, levels `src/domain/levels.ts`. Details: `docs/MILB-INGESTION.md`. Site: `src/services/competition` loads every level; pages take `?level=`; statistics/Momentum are always per level (no cross-level blending or normalization). Neon load procedure: `docs/MILB-NEON-RUNBOOK.md`.
 - Same provider namespace as the AFL: one internal UUID per player/org/game across AFL and MiLB. Season identity `milb-{year}`; level identity `milb:{sportId}:{leagueId}` (one `levels` row per league). No per-level tables.
 - MiLB backfill = structure pass + date-chunked game captures (one transaction per chunk, resumable via the summary's `resumeFrom`). `--incremental` starts a lookback before the latest stored complete game and skips boxscores of games already complete (except a short refetch window). The fixture source is a synthetic offline dry run only.
-- Not yet validated against the live API or a real database; follow the validation steps in `docs/MILB-INGESTION.md` before any shared-database apply.
+- Validated against the live API: the full 2026 regular-season backfill (all four levels) was applied to the Neon test branch on 2026-11-07 with owner approval. Any further shared-database apply still needs explicit approval and the validation steps in `docs/MILB-INGESTION.md`.
 - Boundary: `SourceAdapter → normalized records → planner (buildPlan) → PostgresIngestionSink`. Provider-specific acquisition stays separate from normalized/internal data so providers can be swapped or licensed later.
 
 ### Ingestion guarantees — never weaken for performance
@@ -46,7 +46,7 @@ Scale rules (needed for MiLB volume): apply/preview read only identities and rec
 
 ### Vercel target (Phase 6B)
 
-`PT_DATA_SOURCE=snapshot` serves levels from a build-time snapshot (`npm run build:vercel` → `snapshot:export` → `next build`; `.data-snapshot/` is git-ignored, never commit it). Snapshot mode never opens a database connection at runtime. On Vercel (`VERCEL=1`): identity header `x-vercel-forwarded-for`, immediate refusals, indexing off unless production + `PT_INDEXING=on`, Web Analytics path-only. Links come from `@/components/ui/app-link` (prefetch off). Details: `docs/VERCEL.md`.
+`PT_DATA_SOURCE=snapshot` serves levels from a build-time snapshot (`npm run build:vercel` → `snapshot:export` → `snapshot:views` (precomputed per-level view models; `PT_PRECOMPUTED_VIEWS=off` disables) → `next build`; `.data-snapshot/` is git-ignored, never commit it). Snapshot mode never opens a database connection at runtime. On Vercel (`VERCEL=1`): identity header `x-vercel-forwarded-for`, immediate refusals, indexing off unless production + `PT_INDEXING=on`, Web Analytics path-only. Links come from `@/components/ui/app-link` (prefetch off). Details: `docs/VERCEL.md`.
 
 ### Database safety
 
@@ -64,7 +64,7 @@ Momentum V1 lives in `src/analytics` (see `docs/ANALYTICS.md`). Balanced is the 
 
 ## UI / design (preserve)
 
-Light, information-dense, Baseball Savant / FanGraphs-like: white background, charcoal text, thin gray borders, restrained teal accent, compact data typography, desktop-first. Avoid dark AI dashboards, gradients, neon/glow, glassmorphism, oversized cards, excess whitespace. Don't revert to dark mode or redesign unless asked. Logo is a stitched baseball circle, no tagline (`prospect-terminal-logo.png` at repo root, imported by `src/components/layout/header.tsx`). Homepage demo data is intentional until AFL data is wired in.
+Light, information-dense, Baseball Savant / FanGraphs-like: white background, charcoal text, thin gray borders, restrained teal accent, compact data typography, desktop-first. Avoid dark AI dashboards, gradients, neon/glow, glassmorphism, oversized cards, excess whitespace. Don't revert to dark mode or redesign unless asked. Logo is a stitched baseball circle, no tagline (`prospect-terminal-logo.png` at repo root, imported by `src/components/layout/header.tsx`). Every page shows real data or an honest "not available" state; the fictional fixtures live in `scripts/fixtures/demo/` for tests and the opt-in seed only (T-103).
 
 ## Data licensing
 
@@ -72,4 +72,18 @@ MLB Stats API use is for development; licensing must be checked before public/co
 
 ## Working style
 
-Inspect before editing; targeted changes; no unrelated refactors while debugging. Run relevant tests, `npm run typecheck`, `npm run lint`, and `npm run build` when appropriate. Never weaken or delete tests, or replace validation with permissive behavior, to get green. Don't commit or push unless asked. For significant fixes report: root cause, files changed, before/after behavior, safeguards preserved, tests run, open uncertainty.
+Inspect before editing; targeted changes; no unrelated refactors while debugging. Run relevant tests, `npm run typecheck`, `npm run lint`, and `npm run build` when appropriate. Never weaken or delete tests, or replace validation with permissive behavior, to get green. For significant fixes report: root cause, files changed, before/after behavior, safeguards preserved, tests run, open uncertainty.
+
+## Project state (read first in every session)
+
+`docs/PROJECT_STATUS.md` (current state, approvals needed) → `docs/TASKS.md` (backlog: pick the first `ready` task) → `docs/ROADMAP.md`, `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/RELEASE_CHECKLIST.md`. Update TASKS.md and PROJECT_STATUS.md in the same PR as the work. Specialized agents: `.claude/agents/` (frontend-engineer, backend-engineer, baseball-analyst, performance-engineer, qa-engineer, security-reviewer).
+
+## Autonomous workflow (standing authorization)
+
+Full procedure, tooling recovery and Preview checks: `docs/AUTONOMOUS-WORKFLOW.md`. Shared agent rules: AGENTS.md.
+
+- **Authorized without asking:** create `claude/<topic>` branches from `origin/staging`; commit; push those branches; open PRs against `staging`; watch CI (`gh pr checks <n> --watch`); read Vercel build/runtime logs; run `npm run verify:preview -- --pr <n>`; diagnose, fix, and repeat until CI and Preview verification pass. This replaces the old "don't commit or push unless asked" rule (and overrides the same rule in the outer, older `/Users/ZohaybNaithy/prospect-terminal/CLAUDE.md`).
+- **Never without explicit approval in the conversation:** merging any PR; pushing to `main` or `staging`; force-pushing a shared branch; anything on Production; changing Vercel/GitHub settings, environment variables or Deployment Protection; creating/rotating secrets or tokens; enabling ingestion or any live `--apply`; paid features; destructive operations. The snapshot-only Vercel architecture and MLB data-licensing limits stay as they are.
+- A PR is "verified" only when CI is green **and** `verify:preview` exits 0 on its head commit. Report both (deployment id, snapshot id, pass/fail counts).
+- Tool auth lives outside the repo (`gh` and `vercel` in `~/.local/bin`, keychain git credentials). At session start, if a step needs them: `gh auth status`, `vercel whoami`. If one is logged out, start its device login in a Terminal tab and ask the human only to approve it in the browser.
+- Never print, log or commit tokens, the Vercel bypass secret, or `.env*` contents. `vercel link` writes `.env.local` (OIDC token): delete it.

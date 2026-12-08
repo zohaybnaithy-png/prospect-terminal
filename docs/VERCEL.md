@@ -1,12 +1,15 @@
 # Vercel Hobby + Neon Free (Phase 6B)
 
-**Status: code ready for a private Vercel staging deployment. Nothing is deployed.** No Vercel
-project, Neon branch or domain was created, no Neon data was changed and ingestion stays disabled.
-Steps marked **YOU** are console actions for the project owner. Public launch is still blocked on
+**Status (2026-11): active target.** The Vercel project `prospect-terminal` (team `zo-s`, Hobby) builds
+protected Preview deployments for `staging` and `claude/*` branches and a protected Production deployment
+for `main` (no public domain). Ingestion stays disabled; the runtime never opens a database connection.
+Current state and evidence: [PROJECT_STATUS.md](./PROJECT_STATUS.md); verification: `npm run verify:preview`
+([AUTONOMOUS-WORKFLOW.md](./AUTONOMOUS-WORKFLOW.md)). The setup steps below are kept as the record of how
+the project was created. Steps marked **YOU** are console actions for the project owner. Public launch is still blocked on
 data licensing ([DATA-LICENSING.md](./DATA-LICENSING.md)); see *Public launch* below.
 
-This is a second deployment target next to the single server ([DEPLOYMENT.md](./DEPLOYMENT.md),
-Lightsail + Caddy). The single server is unchanged: every new behaviour below switches on only
+The single-server target ([DEPLOYMENT.md](./DEPLOYMENT.md), Lightsail + Caddy) is a dormant
+alternative (decision D-003). The single server is unchanged: every new behaviour below switches on only
 with `PT_DATA_SOURCE=snapshot` or on Vercel (`VERCEL=1`, set by the platform).
 
 ## Why the code had to change
@@ -177,6 +180,104 @@ MiLB level, about 0.8 s for `/players` without `?level=`, which needs every leve
 work happened during startup, so the same request still finishes far sooner from a cold start.
 Real Vercel numbers must be read from the deployment's function metrics.
 
+### Precomputed view models (Phase 2B)
+
+After phase 1, a cold request still spent 0.4–1.5 s computing the Momentum-derived view models of
+the page it rendered (directory rows, Trending, Trends lists and map, coverage), plus 0.45–0.8 s
+decoding the five level files. Both are now mostly done at build time.
+
+**Pipeline:** `npm run build:vercel` = `snapshot:export` → `snapshot:views` → `next build`.
+`snapshot:views` (`scripts/build-snapshot-views.ts`, `src/services/competition/views-build.ts`)
+reads only the snapshot files (no database) and writes `<snapshot>/views/`:
+`manifest.json` plus one gzip file per **part** per level. That is 17 parts per level:
+- `directory-rows|<level>|<window>` × 4 stat windows;
+- `home-trending`, `home-top-lines`, `coverage`;
+- `trend-comparable`, `trend-riser-lists`;
+- `trend-map-points|<role>|<window>` × 6;
+- `level-move-spans`;
+- `shared` (see below).
+
+**At runtime** (`src/services/competition/views-store.ts`, snapshot mode only): a page function
+that misses its per-snapshot memo (`prepare.ts`, `players/adapter.ts`, `moves.ts`) first reads
+**that one part**, and computes live if there is none. Nothing is decoded at load, and a page
+decodes only what it renders. Cross-level views (the "All levels" directory, level moves) are
+still computed per request from the per-level parts. Profiles always compute live.
+
+**Exactness (why pages are byte-identical, not just equal):**
+- Each part is computed by the same page functions, on a snapshot with no views linked.
+- React's RSC serializer writes a repeated object as a back-reference, so the *sharing* of
+  objects matters, not only their values. The encoding (`views-format.ts`) preserves the
+  reference graph:
+  - snapshot objects become pointers to the loaded snapshot's own objects;
+  - objects shared within a part use `$d`/`$r` references;
+  - objects shared across parts go to the level's `shared` pool, decoded once per level (for
+    example, Season and 14-day rows share their 14-day Momentum `sample`).
+- The build fails, writing nothing, unless every part decodes to a strictly deep-equal value
+  with the same key order and the same reference graph. Undefined properties, `-0`, NaN, cycles
+  and reserved keys are refused.
+
+**Checks, all failing safe to live computation** (logged once as `[competition-views] … computing
+live`):
+- the `PT_PRECOMPUTED_VIEWS` switch (unset or `on`; `off` = rollback; any other value = off);
+- a valid views manifest computed from this data snapshot (`snapshotId`);
+- the source fingerprint: `views-fingerprint.ts` hashes `src/**` and the lockfile;
+  `snapshot:views` records it; `next build` inlines it as `PT_SOURCE_FINGERPRINT` and fails a
+  snapshot build whose views came from other source;
+- V8 `major.minor` and `Math.tanh`/`Math.sqrt` probe results identical to the build's;
+- each part's size and SHA-256.
+
+Database mode never links views. At startup the server logs `[competition-views] precomputed
+views on (snapshot …, N levels)` or the reason they are off. With `PT_DATA_TIMING=1` it logs one
+line per decoded part.
+
+**Fast snapshot decoder** (`snapshot-format.ts`): `unpackValue` no longer builds a path string
+for every value. On any failure it reruns the original checked unpacker (`unpackChecked`), so
+errors and their messages are unchanged.
+
+**Tests:**
+- `scripts/precomputed-views.test.ts` (25), covering:
+  - parity across fixtures: values, key order and reference graph per level and per page
+    response;
+  - laziness;
+  - missing, tampered and corrupt parts and pool;
+  - malformed or foreign manifests; fingerprint, V8 and `Math` mismatches; the switch;
+  - database mode;
+  - build refusals;
+  - fast-decoder parity and errors;
+  - the fingerprint and the `next.config` guard.
+- `npm run test:views:e2e` (5, CI job `views-e2e`): one build served with views off and on. It
+  checks:
+  - 27 HTML documents byte-identical, plus unknown-player 404s;
+  - RSC payloads byte-identical (except Next's per-request boundary id);
+  - headers;
+  - and that the parts were really decoded.
+
+**Measured** (local container; the same fictional full-scale snapshot for both: 4 MiLB levels of
+780 players / 46.5k lines each plus the AFL. Server pinned to one core, median of 3 cold
+instances; "content" is when the Suspense content chunk arrives):
+
+| Cold first request | main | Phase 2B |
+|---|---|---|
+| `/` (default level, AFL) | 1.57 s | 1.04 s |
+| `/players` (all levels) | 2.38 s | 1.13 s |
+| `/players?level=aaa` / `aa` / `high-a` / `single-a` | 1.66 / 1.64 / 1.85 / 1.64 s | 1.16 / 1.20 / 1.07 / 1.18 s |
+| `/trends` / `/trends?level=aa` | 1.25 / 2.12 s | 1.16 / 1.33 s |
+| Player profile (computed live, unchanged path) | 1.85 s | 1.63 s |
+| AFL home → High-A click (RSC request / click to content, median of 5) | 667 / 759 ms | 176 / 273 ms |
+| RSS after 31 distinct pages / CPU for them | 452 MB / 4.6 s | 413 MB / 2.7 s |
+
+**Cost:**
+- `snapshot:views` takes 5–6 s.
+- 0.96 MB is added to every function's traced files (2.42 MB of snapshot instead of 1.46 MB).
+- `next build` time is unchanged.
+
+**Rollback:**
+- Set `PT_PRECOMPUTED_VIEWS=off`. On Vercel an environment-variable change applies to new
+  deployments, so redeploy. With the switch off the site computes live: cold `/players`
+  2.34 s, about main's.
+- Or drop `snapshot:views` from `build:vercel`. With no views, everything computes live.
+- Or use Vercel's instant rollback.
+
 ## 2. Prefetching off by default
 
 `src/components/ui/app-link.tsx` is the site's only `Link`: Next.js's `Link` with
@@ -236,11 +337,13 @@ and a redeploy.
 **Rules.**
 
 - **Pages.** `Vercel-CDN-Cache-Control: max-age=300, stale-while-revalidate=86400` on `/`,
-  `/players`, `/players/:id`, `/trends`, `/data`, `/robots.txt` and `/sitemap.xml`, set through
+  `/players`, `/players/:id`, `/compare`, `/watchlist`, `/orgs`, `/orgs/:slug`, `/trends`, `/data`, `/robots.txt` and `/sitemap.xml`, set through
   next.config `headers()`. Only plain requests get it: **no** `RSC`, `Next-Router-Prefetch`,
   `Next-Router-Segment-Prefetch`, `Next-Router-State-Tree`, `Next-Url` or `Next-Action` header, and
   **no** `_rsc` parameter. Browsers keep Next.js's `Cache-Control: private, no-store`.
 - **`/trends/data`.** The route handler sets the same header itself, on its successful answer only.
+- **`/search/names`** (header typeahead index, T-205) does the same: header on its 200 only; 400/404/503 are not cached.
+  `/search/player` (the typeahead's key → profile redirect) is not cached.
 - **Proxy.** It marks every non-plain request `no-store` at runtime.
 - **Never cached:** `/health`, `/analytics/*`, retired-route redirects, everything not listed.
 
@@ -363,6 +466,13 @@ explicit `PT_SITE_URL` is not silently replaced.
      `sslmode=require&channel_binding=require`, marked *Sensitive*;
    - leave **Production** without `DATABASE_URL` until launch, so a production build fails
      instead of serving anything.
+   - **Build guard** (`src/lib/vercel-build-guard.ts`, called by `next.config.ts`): a Vercel
+     production or preview build (`VERCEL=1`, `VERCEL_ENV` production/preview) fails when
+     `PT_DATA_SOURCE` is not exactly `snapshot` (after trimming, as the app reads it). Without it
+     such a build used to succeed without the snapshot and run in database mode; on staging that
+     showed as `/health` `unavailable` with views `off`. Local, CI and e2e builds (no `VERCEL`) are
+     unaffected. Set `PT_DATA_SOURCE=snapshot` for **both** Preview and Production before a
+     deployment that includes the guard.
 4. **Deployment Protection.** Vercel Authentication for previews (included on Hobby). Staging is
    then visible only to members of your Vercel account.
 5. **Web Analytics.** Enable it in the project.
@@ -400,6 +510,37 @@ explicit `PT_SITE_URL` is not silently replaced.
    - Signed out, request a cached preview page: Vercel's login, not the page (question 5).
    - After a redeploy, the first request is a `MISS` (per-deployment scoping, question 3).
 
+### Results of checks 3, 7 and 8 (T-303, 2026-11-26)
+
+Run from one Mac against the staging Preview `dpl_DT6rgPWs3bKJkw912WX3a99iybni` (`9190f09`) with the automation
+bypass header (sent only to that `*.vercel.app` host), plus the PR #37 Preview `dpl_FTWbWPDpLQZxtYDwE9iZbwve1zwN` for
+per-deployment scoping. Every URL carried a fresh query parameter so the first request was a cold key.
+
+| Check | Request | Result | Answers (section 3) |
+|---|---|---|---|
+| 3 | `/players?level=aa` twice | `MISS` → `HIT`; both `x-robots-tag: noindex, nofollow`; browser `Cache-Control: private, no-cache, no-store` | Q1 + Q2: the CDN honours `Vercel-CDN-Cache-Control` set by next.config on a `private` function response |
+| 3 | `/robots.txt` | 200, `noindex, nofollow` | — |
+| 8 | profile (`/players/<id>?level=aaa`) twice | `MISS` → `HIT` | Q2 |
+| 8 | `/players?_rsc=x` + `RSC: 1` twice | `MISS`, `MISS` | RSC requests never cached |
+| 8 | `/players?_rsc=` twice | `MISS`, `MISS` | `_rsc` URLs never cached |
+| 8 | unknown profile twice | 404 `MISS` → 404 `HIT` | Q3: 404s are stored (deterministic per deployment, intended) |
+| 8 | `/trends/data?view=nope` twice | 400 `MISS`, `MISS` | handler header on 200 only. The "empty level" 404 variant could not run: all 5 levels have data |
+| 8 | signed-out `/players?level=aa` (a key that was a `HIT`) | 302 to Vercel login, no `x-vercel-cache` | Q5: Deployment Protection runs before the cache |
+| 8 | same new URL: `HIT` on staging, then first request on the PR #37 deployment | `MISS` | Q3: cache scoped per deployment |
+| 7 | **honest** 400 distinct `/players?n=…` (CDN misses), 16 concurrent | 400 × 200, 0 × 429 | inconclusive (see below) |
+| 7 | **forged** same, a different forged `x-vercel-forwarded-for` per request | 400 × 200, 0 × 429 | inconclusive |
+| 7 | **faster honest** 800 distinct, 64 concurrent (10.2 s, ~80 req/s) | 800 × 200, 0 × 429 | inconclusive |
+| 7 | 400 requests to one cached URL, 16 concurrent | 400 × `HIT`, 0 × 429 | Q4 not answered (no refusal either way) |
+
+**Check 7 reading.** The page bucket allows 240 at once plus 8/s per client **per instance**. 800 requests in 10.2 s would
+exceed one instance's allowance (~320) by far, so the traffic was spread over several instances: the deployment's runtime
+logs show many instance starts (`precomputed views on …`) in that window. So no 429 was produced and neither the
+spoofing question (does Vercel overwrite a forged `x-vercel-forwarded-for`?) nor "does the proxy run on cache hits?" could
+be answered from outside. What this does show: on Vercel the in-app limiter does **not** bound a concurrent burst from one
+address; the bounds that held are the CDN (cache hits never reach a function) and the Hobby caps, as section 4 says.
+Getting a definitive answer needs either a single-instance setting or a diagnostic that reports the limiter key, which are
+code/config changes for the owner to decide (not done). `PT_RATE_LIMIT` was not changed.
+
 ## Free-tier budget (estimates from local measurements; check 6 gives real numbers)
 
 At ~10k page views a month plus a full crawl of ~3.3k profiles:
@@ -432,6 +573,8 @@ request and on pushes to `main`, read-only (`contents: read`), with no secrets:
   unreachable database).
 - **nav-e2e:** `npm run test:nav:e2e` (two snapshot builds, `next start`, headless Chromium:
   router cache, pending hint, filters and levels across history, 404s, headers, redeploy).
+- **views-e2e:** `npm run test:views:e2e` (one snapshot build with precomputed views served with
+  views off and on: byte-identical HTML, RSC payloads, statuses and headers).
 
 Not in CI yet: the seven PostgreSQL integration suites (`test:*:db`). They need a disposable
 PostgreSQL service and migrations per suite, which is a natural next step. They were run locally
@@ -449,8 +592,11 @@ for this change.
 | Cache-header matrix, header precedence, no-database serving (`npm run test:cdn:e2e`) | `next build` + `next start` | 8/8 |
 | Prefetch count, click navigation, analytics script request, CSP | Chromium | 0 prefetches, no violations |
 | Router cache, pending hint, filters/levels across history, 404s, headers, redeploy (`npm run test:nav:e2e`) | `next build` + `next start` + Chromium | 8/8 |
+| Precomputed views: byte-identical pages, RSC payloads and 404s, views off vs on (`npm run test:views:e2e`) | `next build` + two `next start` | 5/5 |
 | Lint, typecheck, default build | local; CI on every PR | clean |
-| Vercel CDN behaviour, edge headers, minimal mode, Analytics collection, real capacity, Hobby usage | **not verified** | preview checks 1–8 |
+| Vercel CDN behaviour: HIT on pages/profiles/404s, never on RSC/`_rsc`, per-deployment scope, protection before cache (checks 3, 8) | staging Preview, T-303 | verified 2026-11-26 |
+| Identity overwrite and limiter on cache hits (check 7) | staging Preview, T-303 | inconclusive: bursts spread over instances, no 429 |
+| Edge headers beyond the above, minimal mode, Analytics collection, real capacity, Hobby usage | **not verified** | preview checks 1, 2, 4–6 |
 
 ## Public launch (not part of this phase)
 

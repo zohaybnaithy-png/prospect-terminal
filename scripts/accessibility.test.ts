@@ -15,6 +15,10 @@ import { DataTable } from "../src/components/ui/data-table";
 import { ScrollRegion } from "../src/components/ui/scroll-region";
 import { LevelNav } from "../src/components/levels/level-nav";
 import { MapPointList } from "../src/components/analytics/performance-map";
+import { CompareTable } from "../src/components/compare/compare-table";
+import { WatchlistStar } from "../src/components/watchlist/star-button";
+import { WatchlistTable } from "../src/components/watchlist/watchlist-table";
+import { OrgLevels } from "../src/components/orgs/org-tables";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const CSS = readFileSync(join(ROOT, "src/app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -149,6 +153,109 @@ describe("links and focus (WCAG 1.4.1 / 2.4.7)", () => {
       assert.match(body, /min-height:\s*24px/, `${sel} has a 24px minimum height`);
       if (sel === ".trending-context a") assert.match(body, /min-width:\s*24px/, `${sel} has a 24px minimum width`);
     }
+  });
+});
+
+describe("links inside running text (WCAG 1.4.1, axe link-in-text-block)", () => {
+  // Found by the T-304 axe scan: team links in home trending rows and the "Players" link in the
+  // empty compare page's steps were told apart from text by colour only.
+  test("every container that mixes links into text underlines them", () => {
+    const rule = CSS.match(/:where\(([^)]*)\)\s*a:not\(\.button-link\):not\(\.reset-button\)\s*\{([^}]*)\}/);
+    assert.ok(rule, "in-text link rule exists");
+    const containers = rule![1].split(",").map((c) => c.trim());
+    for (const c of ["p", ".afl-notice", ".table-note", ".compare-steps", ".trend-row-context"]) assert.ok(containers.includes(c), `${c} is covered`);
+    assert.match(rule![2], /text-decoration:\s*underline/);
+  });
+});
+
+describe("player comparison (/compare)", () => {
+  test("Remove links in column headers have a 24px target (WCAG 2.5.8)", () => {
+    const sel = ".compare-table .compare-remove";
+    assert.ok(rules.find((r) => r.selector === sel), `${sel} rule exists`);
+    assert.match(CSS.slice(CSS.indexOf(`${sel} {`)).split("}")[0], /min-height:\s*24px/);
+  });
+
+  test("best values are not shown by colour alone, and the row header stays readable when sticky", () => {
+    const best = CSS.slice(CSS.indexOf(".compare-table td.best strong {")).split("}")[0];
+    assert.match(best, /font-weight:\s*700/);
+    const rowHead = CSS.slice(CSS.indexOf('.compare-table tbody th[scope="row"] {')).split("}")[0];
+    assert.match(rowHead, /position:\s*sticky/);
+    assert.match(rowHead, /background:\s*#fff/, "opaque, so scrolled values never show through");
+  });
+
+  test("the compare table is a named, focusable region with row and column headers", () => {
+    const html = renderToStaticMarkup(
+      createElement(CompareTable, {
+        level: "aa",
+        role: "hitter",
+        players: [
+          { id: "00000000-0000-4000-8000-000000000001", name: "First Fixture", position: "SS", age: 21, team: null, organization: null, available: true, notice: null, opportunities: 40, percentileQualified: true },
+          { id: "00000000-0000-4000-8000-000000000002", name: "Second Fixture", position: null, age: null, team: null, organization: null, available: false, notice: "No Double-A batting line", opportunities: null, percentileQualified: null },
+        ],
+        groups: [{ id: "season", label: "Double-A season", rows: [{ id: "ops", label: "OPS", direction: 1, cells: [{ text: ".800", value: 0.8, best: false }, null] }] }],
+      }),
+    );
+    assert.match(html, /^<div class="table-scroll compare-scroll" tabindex="0" role="region" aria-label="Double-A hitters compared/);
+    assert.match(html, /<caption class="sr-only">/);
+    assert.match(html, /<th scope="col" class="compare-stat-head">Stat<\/th>/);
+    assert.match(html, /<th scope="rowgroup" colSpan="3">Double-A season<\/th>/);
+    assert.match(html, /<th scope="row">OPS<\/th>/);
+    assert.match(html, /—<span class="sr-only"> no line<\/span>/, "a missing value is announced, not silent");
+    assert.match(html, /Remove<span class="sr-only"> Second Fixture from the comparison<\/span>/);
+  });
+});
+
+describe("organization pages (/orgs/[slug])", () => {
+  test("level and affiliate jump links have a 24px target (WCAG 2.5.8)", () => {
+    const body = CSS.slice(CSS.indexOf(".org-jump a {")).split("}")[0];
+    assert.match(body, /min-height:\s*24px/);
+    assert.match(body, /min-width:\s*24px/);
+  });
+
+  test("affiliate tables are named regions under level (h2) and affiliate (h3) headings", () => {
+    const team = { id: "00000000-0000-4000-8000-000000000009", name: "Fixture Club", abbreviation: "FXC" };
+    const html = renderToStaticMarkup(
+      createElement(OrgLevels, {
+        momentumShort: "14D",
+        groups: [{ level: "aa", affiliates: [{ team, hitters: [], pitchers: [] }] }],
+      }),
+    );
+    assert.match(html, /<section class="org-level" aria-labelledby="level-aa"><h2 id="level-aa">Double-A<\/h2>/);
+    assert.match(html, /<section class="org-affiliate" id="team-[^"]+" aria-labelledby="team-[^"]+-h">/);
+    assert.match(html, /<h3 id="team-[^"]+-h">Fixture Club/);
+  });
+});
+
+describe("watchlist (/watchlist, star toggles)", () => {
+  const rule = (sel: string) => {
+    assert.ok(rules.find((r) => r.selector === sel), `${sel} rule exists`);
+    return CSS.slice(CSS.indexOf(`${sel} {`)).split("}")[0];
+  };
+
+  test("the icon-only star has a 24px target (WCAG 2.5.8)", () => {
+    const body = rule(".watch-star");
+    assert.match(body, /min-height:\s*24px/);
+    assert.match(body, /min-width:\s*24px/);
+  });
+
+  test("starred is not shown by colour alone: the labelled toggle changes border and background too", () => {
+    const on = rule('.watch-star.labelled[aria-pressed="true"]');
+    assert.match(on, /border-color:/);
+    assert.match(on, /background:\s*#eef5f3/);
+  });
+
+  test("the star is a real toggle button with a text name, on the server too", () => {
+    const html = renderToStaticMarkup(createElement(WatchlistStar, { playerId: "00000000-0000-4000-8000-000000000001", name: "First Fixture" }));
+    assert.match(html, /^<button type="button"[^>]* aria-pressed="false"/);
+    assert.match(html, /<svg[^>]*aria-hidden="true"/, "the star glyph is decorative");
+    assert.match(html, /<span class="sr-only">Add First Fixture to watchlist<\/span>/);
+  });
+
+  test("the watchlist table is a named, focusable region with column headers", () => {
+    const html = renderToStaticMarkup(createElement(WatchlistTable, { role: "pitcher", entries: [], momentumShort: "14D" }));
+    assert.match(html, /^<div class="table-scroll" tabindex="0" role="region" aria-label="Watchlist pitchers: /);
+    assert.match(html, /<caption class="sr-only">Watchlist pitchers: /);
+    for (const head of ["Watch", "Player", "Lvl", "BF", "ERA", "Conf."]) assert.match(html, new RegExp(`<th scope="col"[^>]*>${head}</th>`));
   });
 });
 

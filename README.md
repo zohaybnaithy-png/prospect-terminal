@@ -11,6 +11,8 @@ Prospect Terminal is a player-first prospect analytics product. The core loop is
 | `/`             | Score strip, **Trending Prospects** (Momentum risers/cooling, hitters/pitchers, 7D/14D/30D), Latest Results (top box-score lines from the latest game date), Recent Leaders (OPS / strikeouts), **Level Moves** (first game at a new MiLB level, from box scores), Data Coverage, Not Yet Available (news, video, transactions, rankings: need a source). Live panels are tagged | Real AFL + MiLB |
 | `/players`      | Scouting-style directory: search, level, team, organization, position, min PA/BF, stat window, sortable columns incl. Momentum, pages of 50/100/250. Filtered, sorted and paginated on the server; all state in the URL (works without JavaScript) | Real AFL + MiLB |
 | `/players/[id]` | Identity/bio, season + last-14-day stat strips, Momentum panel (value, band, confidence, persistence, 7D/14D/30D, decomposition), recent games, Momentum and recent-vs-earlier charts, What changed?, window splits, same-level percentiles, levels this season, full game log, roster observations | Real AFL + MiLB |
+| `/compare`      | Side-by-side comparison of 2–4 players at one level (`?level=&ids=`): season and window lines, within-level percentiles, Momentum with confidence, sample sizes. "Add to compare" from profiles | Real AFL + MiLB |
+| `/watchlist`   | Players starred in this browser (stars live only in localStorage: no account, cookies or server state). `/watchlist?ids=…` is rendered from the URL alone; each player shows the season line and Momentum (+ confidence, sample) from the level of their most recent game, other levels listed, never blended | Real AFL + MiLB |
 | `/trends`       | Biggest Risers & Fallers by component, Performance × Momentum map. The page embeds hitters · 14D; other role/window selections load from `/trends/data` | Real AFL + MiLB |
 | `/data`         | Coverage, level status, Momentum methodology, statistics glossary, metrics in development                                                                                                                                                                                | Real AFL + MiLB + docs |
 | `/health`       | Health check for the host: 200 once every level's data is loaded, 503 while starting (in-memory state only, no database query) | Server state |
@@ -19,7 +21,7 @@ Prospect Terminal is a player-first prospect analytics product. The core loop is
 
 **Momentum:** V1 (Balanced weighting) from `src/analytics`, unchanged by Showcase V1 — see [docs/ANALYTICS.md](docs/ANALYTICS.md) and `/data#momentum`. It measures change vs. a player's own earlier games, with confidence (sample size) and persistence; it is not a talent grade or MLB projection.
 
-**Not available yet (honest empty states, no formulas implemented):** MLB-wide top-prospect rankings (`src/services/rankings.ts` returns `unavailable`), Prospect Grade, P(MLB), breakout detection, similarity, news, highlights and call-ups. The former fictional demo routes (`/news`, `/highlights`, `/screener`, `/organizations`, `/teams`, `/leagues`, `/market`) were removed and redirect to the closest real page. The fictional fixtures in `src/data/demo.ts` remain only for automated tests and the opt-in dev seed; no route imports them.
+**Not available yet (honest empty states, no formulas implemented):** MLB-wide top-prospect rankings (`src/services/rankings.ts` returns `unavailable`), Prospect Grade, P(MLB), breakout detection, similarity, news, highlights and call-ups. The former fictional demo routes (`/news`, `/highlights`, `/screener`, `/organizations`, `/teams`, `/leagues`, `/market`) were removed and redirect to the closest real page. The fictional fixtures in `scripts/fixtures/demo/` remain only for automated tests and the opt-in dev seed; no route imports them.
 
 ### Levels: MiLB + AFL integration
 
@@ -112,7 +114,7 @@ docker run --name prospect-postgres -e POSTGRES_PASSWORD=postgres \
 
 | Path                     | Responsibility                                                           |
 | ------------------------ | ------------------------------------------------------------------------ |
-| `src/app`                | Routes: `/`, `/players`, `/players/[id]`, `/trends`, `/data`             |
+| `src/app`                | Routes: `/`, `/players`, `/players/[id]`, `/compare`, `/watchlist`, `/trends`, `/data` |
 | `src/components/home`    | Homepage panels (Trending Prospects, Latest Results, Level Moves, coverage, not-yet-available) |
 | `src/components/players` | Player directory controls and one server-queried page of rows            |
 | `src/components/player`  | Player profile                                                           |
@@ -122,14 +124,14 @@ docker run --name prospect-postgres -e POSTGRES_PASSWORD=postgres \
 | `src/services/home.ts`   | Homepage view models; `rankings.ts` is the top-prospects boundary        |
 | `src/analytics`          | Momentum V1 (unchanged)                                                  |
 | `src/ingestion`          | AFL ingestion worker                                                     |
-| `src/data/demo.ts`       | Fictional fixtures for tests / dev seed only — not used by any route     |
+| `scripts/fixtures/demo/` | Fictional fixtures for tests / dev seed only — not used by any route     |
 | `scripts`                | CLIs and tests                                                           |
 
 ## Deployment
 
 Use a read-only database role for the deployed app's `DATABASE_URL`. Do not seed production. Before any public or commercial launch, confirm MLB Stats API licensing.
 
-Two targets: one long-running server ([Deployment](docs/DEPLOYMENT.md), Lightsail + Caddy) or Vercel Hobby + Neon Free ([Vercel](docs/VERCEL.md)). The Vercel target serves a build-time data snapshot (`PT_DATA_SOURCE=snapshot`, `npm run build:vercel`), with link prefetching off, CDN caching and Vercel-aware traffic protection. It is ready for a private staging preview; nothing is deployed.
+The active target is Vercel Hobby + Neon Free ([Vercel](docs/VERCEL.md), decision D-003 in [DECISIONS](docs/DECISIONS.md)). It serves a build-time data snapshot (`PT_DATA_SOURCE=snapshot`, `npm run build:vercel`), with link prefetching off, CDN caching and Vercel-aware traffic protection. `staging` and `claude/*` branches build protected Preview deployments; `main` builds a Production deployment that is also behind Deployment Protection and has no public domain. Public launch is blocked on data licensing. The single-server target ([Deployment](docs/DEPLOYMENT.md), Lightsail + Caddy, `deploy/`) is a dormant alternative: kept, not run. Current state: [PROJECT_STATUS](docs/PROJECT_STATUS.md).
 
 See [Architecture](docs/ARCHITECTURE.md), [Analytics](docs/ANALYTICS.md), [Ingestion](docs/INGESTION.md), [Roadmap](docs/ROADMAP.md), [Deployment](docs/DEPLOYMENT.md) and the [deployment runbook](docs/DEPLOYMENT-RUNBOOK.md).
 

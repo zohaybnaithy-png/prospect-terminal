@@ -79,6 +79,23 @@ before these changes; it must never be regenerated to make a performance change 
 (`MOMENTUM_GOLDEN_UPDATE=1` is only for a deliberate, discussed change to Momentum itself). On
 Vercel (snapshot mode) analytics are prepared per level on first use; see docs/VERCEL.md.
 
+**Canonical platform for the golden test: Linux x64 (CI).** The golden file was generated on Linux and the
+comparison is bit-exact. On macOS arm64 one of the 2638 outputs differs in the last bit of a `Math.tanh`
+result (V8 uses the platform's math library), so a local `npm test` on a Mac shows exactly that one failure.
+It is not a regression and is never "fixed" by regenerating or loosening the test (decision D-015). Judge the
+test by CI; any other mismatch, or any mismatch on Linux, means Momentum output changed.
+
+## Age relative to level (T-401, D-020)
+
+Not part of Momentum. `src/services/players/level-age.ts`: player decimal age minus the median decimal age of all
+players with a completed-game line at that level (known birth date), both on the level's as-of date; 0.1-year
+rounding; hidden below 20 qualifying players. Shown as the directory "±Lvl" column and on profiles.
+
+## Breakout detection (validation only, T-405, D-021)
+
+Not shown on the site. `src/analytics/breakout/` implements docs/BREAKOUT-METHOD.md for the offline validation
+(`npm run -s analytics:breakout-validate`); nothing ships until a level passes §7 of that document.
+
 ## Known limitations
 
 - The AFL season is ~4–6 weeks: for much of it the **30D window has no valid earlier baseline**, so 30D is shown as *unavailable* (never estimated). 14D persistence can only reach ~2–3 checkpoints.

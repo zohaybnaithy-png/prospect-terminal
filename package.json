@@ -5,8 +5,9 @@
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
-    "build:vercel": "npm run -s snapshot:export && next build",
+    "build:vercel": "npm run -s snapshot:export && npm run -s snapshot:views && next build",
     "snapshot:export": "node --import tsx scripts/export-snapshot.ts",
+    "snapshot:views": "node --import tsx scripts/build-snapshot-views.ts",
     "start": "next start --hostname 0.0.0.0",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
@@ -29,6 +30,7 @@
     "a11y:scan": "node --import tsx scripts/ops/a11y-scan.ts",
     "profile:site": "node --import tsx scripts/ops/site-profile.ts",
     "analytics:compare": "node --import tsx scripts/analytics-compare.ts",
+    "analytics:breakout-validate": "node --import tsx scripts/breakout-validate.ts",
     "test:ingestion:db": "node --import tsx --test scripts/ingestion-db.integration.ts",
     "test:mlb:db": "node --import tsx --test scripts/mlb-db.integration.ts",
     "test:afl:db": "node --import tsx --test scripts/afl-read.integration.ts",
@@ -37,7 +39,11 @@
     "test:milb:db": "node --import tsx --test scripts/milb-db.integration.ts",
     "test:snapshot:db": "node --import tsx --test scripts/snapshot-db.integration.ts",
     "test:cdn:e2e": "node --import tsx --test --test-timeout=600000 scripts/cdn-cache.e2e.ts",
-    "test:nav:e2e": "node --import tsx --test --test-timeout=900000 --test-concurrency=1 scripts/navigation.e2e.ts"
+    "test:views:e2e": "node --import tsx --test --test-timeout=900000 --test-concurrency=1 scripts/precomputed-views.e2e.ts",
+    "test:nav:e2e": "node --import tsx --test --test-timeout=900000 --test-concurrency=1 scripts/navigation.e2e.ts",
+    "verify:preview": "node --import tsx scripts/verify-preview.ts",
+    "gate:staging": "node --import tsx scripts/staging-merge-gate.ts",
+    "merge:staging": "node --import tsx scripts/staging-merge.ts"
   },
   "repository": {
     "type": "git",
@@ -54,7 +60,7 @@
     "@vercel/analytics": "2.0.1",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.66.0",
-    "next": "^16.4.3",
+    "next": "^16.4.5",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

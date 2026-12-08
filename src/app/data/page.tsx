@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { SIMILARITY_DISPLAY } from "@/analytics/similarity/config";
 import Link from "@/components/ui/app-link";
-import { Suspense } from "react";
 import {
   COMPONENTS_BY_ROLE,
   DEFAULT_MOMENTUM_MODEL,
@@ -53,6 +53,7 @@ export default function DataPage() {
         <a href="#momentum">Momentum</a>
         <a href="#reading">Reading Momentum</a>
         <a href="#statistics">Statistics</a>
+        <a href="#similarity">Similar players</a>
         <a href="#privacy">Privacy</a>
         <a href="#in-development">In development</a>
       </nav>
@@ -60,15 +61,8 @@ export default function DataPage() {
         <div className="method-main">
           <section id="coverage" className="page-section method-section">
             <h2>Data coverage</h2>
-            <Suspense
-              fallback={
-                <p className="empty-state" aria-busy="true">
-                  Loading coverage…
-                </p>
-              }
-            >
-              <Coverage />
-            </Suspense>
+            {/* No <Suspense>: streamed content stays hidden without JavaScript (see src/app/players/page.tsx). */}
+            <Coverage />
             <p className="table-note">
               Source: MLB Stats API schedules, rosters and box scores (used
               under development terms; licensing is reviewed before any public
@@ -291,6 +285,10 @@ export default function DataPage() {
                   "Innings pitched, shown in baseball notation (5.2 = 5⅔).",
                 ],
                 [
+                  "±Lvl (age vs level)",
+                  "Years older (+) or younger (−) than the median age of every player with a 2026 game line at that level, ages taken on the level's latest game date. Shown only when at least 20 players have a known birth date. Context, not a grade: it is not adjusted for role or position.",
+                ],
+                [
                   "Percentiles",
                   "Rank among players at the same level, season and role with at least 30 PA or BF — not MLB percentiles and never across levels.",
                 ],
@@ -302,6 +300,28 @@ export default function DataPage() {
               ))}
             </dl>
           </section>
+          <section id="similarity" className="page-section method-section">
+            <h2>Similar players</h2>
+            <p className="method-text">
+              A profile&apos;s &ldquo;Similar so far this season&rdquo; table lists up to five players at the same
+              level, in the same role, whose 2026 profile there is closest. Hitters are compared on strikeout rate,
+              walk rate, ISO, BABIP, a stolen-base rate and age vs level, and only with hitters in the same position
+              group (catchers, infielders, outfielders). Pitchers are compared on strikeout rate, walk rate, home runs
+              per batter faced, BABIP allowed, batters faced per appearance (starter vs reliever usage) and age vs
+              level. Each rate is pulled toward the level average in proportion to how noisy it is at the
+              player&apos;s sample, and noisy rates count for less. Players need 100 PA or BF at the level; matches
+              scoring below {SIMILARITY_DISPLAY.scoreFloor} (of 100) are not listed. Nothing is combined across
+              levels, and the Fall League is not covered.
+            </p>
+            <p className="method-text">
+              Validated on the 2026 season before release: lists are stable (built from alternate games, they
+              overlap 3–8 times more than chance and more than matching on a single statistic), and a review of
+              random lists found no systematic mismatches once position groups were added. Similar players did
+              not predict a player&apos;s later rates beyond the player&apos;s own line, so the table is a browsing
+              aid, not a projection or a scouting comparison.
+            </p>
+          </section>
+
           <section id="privacy" className="page-section method-section">
             <h2>Privacy</h2>
             <p className="method-text">
@@ -332,7 +352,7 @@ export default function DataPage() {
                   "Breakout detection",
                   "Flags sustained, skill-driven improvement.",
                 ],
-                ["Similarity", "Historical comparable players."],
+                ["Historical comparables", "Players who looked like this at a level in past seasons, and what came next."],
                 [
                   "Top prospect rankings",
                   "Overall list, from a licensed source or the Grade.",

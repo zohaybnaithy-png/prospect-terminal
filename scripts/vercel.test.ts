@@ -20,6 +20,7 @@ import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import {
   SnapshotFormatError,
+  canonicalSnapshot,
   packSnapshot,
   packValue,
   snapshotsEqual,
@@ -46,6 +47,8 @@ import { playerProfile } from "../src/services/afl/read-model";
 import { playerAnalyticsView } from "../src/analytics/views";
 import { homeTrending, trendMapPoints, trendRiserLists } from "../src/services/competition/prepare";
 import { MOMENTUM_WINDOW_IDS } from "../src/analytics/config";
+import { levelViewParts } from "../src/services/competition/views-build";
+import { similarView } from "../src/services/players/similar";
 import { scaleSnapshot } from "./milb-scale-support";
 import { trajectorySnapshot } from "./analytics-test-support";
 import { CDN_CACHED_ROUTES, CDN_CACHE_HEADER, CDN_CACHE_VALUE, UNCACHEABLE_WHEN_PRESENT, cdnCacheEnabled, cdnCacheRules, cdnCacheableRequest, cdnHeadersFor } from "../src/lib/cdn-cache";
@@ -334,6 +337,68 @@ describe("1c. snapshot export: read-only, one consistent state, verified", () =>
     assert.ok(existsSync(path.join(dir, MANIFEST_FILE)));
   });
 
+  /** The same rows in another order (deterministic shuffle of every row array). */
+  const ROW_ARRAYS = ["teams", "organizations", "players", "games", "rosterStints", "batting", "pitching"] as const;
+  const reordered = (s: AflSnapshot, seed: number): AflSnapshot => {
+    const out = { ...s };
+    for (const key of ROW_ARRAYS) {
+      const rows = [...(s[key] as unknown[])];
+      let x = seed;
+      for (let i = rows.length - 1; i > 0; i--) {
+        x = (x * 1103515245 + 12345) & 0x7fffffff;
+        const j = x % (i + 1);
+        [rows[i], rows[j]] = [rows[j], rows[i]];
+      }
+      (out as Record<string, unknown>)[key] = rows;
+    }
+    return out;
+  };
+
+  test("row order: the same rows read in another order give the same files and snapshot id", async (t) => {
+    const base = tmp();
+    t.after(() => rmSync(base, { recursive: true, force: true }));
+    const levels = fixtureLevels();
+    const shuffled = new Map([...levels].map(([l, s]) => [l, s && reordered(s, 11)]));
+    assert.ok(!snapshotsEqual(shuffled.get("aaa"), levels.get("aaa")), "the fixture really is in another order");
+    const a = await exportSnapshots({ dir: path.join(base, "a"), season: 2026, read: memoryRead(levels).read });
+    const b = await exportSnapshots({ dir: path.join(base, "b"), season: 2026, read: memoryRead(shuffled).read });
+    assert.equal(a.snapshotId, b.snapshotId);
+    for (const level of LEVEL_IDS)
+      if (levels.get(level))
+        assert.ok(readFileSync(path.join(base, "a", `${level}.json.gz`)).equals(readFileSync(path.join(base, "b", `${level}.json.gz`))), level);
+    // Only the order changes: the canonical snapshot holds exactly the rows read, and the input is untouched.
+    const aaa = levels.get("aaa")!;
+    const before = JSON.stringify(aaa);
+    const canonical = canonicalSnapshot(aaa);
+    assert.equal(JSON.stringify(aaa), before, "input not modified");
+    assert.ok(snapshotsEqual(canonicalSnapshot(reordered(aaa, 5)), canonical));
+    for (const key of ROW_ARRAYS) assert.equal((canonical[key] as unknown[]).length, (aaa[key] as unknown[]).length, key);
+    assert.ok(snapshotsEqual({ ...canonical, players: [...aaa.players].sort((x, y) => (JSON.stringify(x) < JSON.stringify(y) ? -1 : 1)) }, canonical));
+    assert.ok(snapshotsEqual(await snapshotSource(path.join(base, "b"), 2026).load("aaa"), canonical), "the file holds the canonical rows");
+  });
+
+  test("row order: nothing the site computes depends on it (view models, profiles, analytics, similar players)", () => {
+    // "level-move-spans" holds a Map's [playerId, span] entries: their order follows row order, but the Map is only
+    // read by key (moves.ts), so it is compared by player id. Every other part must be identical as it is.
+    const norm = (name: string, v: unknown) =>
+      JSON.stringify(name === "level-move-spans" ? [...(v as [string, unknown][])].sort((a, b) => (a[0] < b[0] ? -1 : 1)) : v);
+    for (const [level, s] of fixtureLevels()) {
+      if (!s) continue;
+      const other = reordered(s, 23);
+      const parts = levelViewParts(s, level);
+      const again = levelViewParts(other, level);
+      assert.deepEqual(again.map(([name]) => name), parts.map(([name]) => name));
+      for (let i = 0; i < parts.length; i++) assert.equal(norm(parts[i][0], again[i][1]), norm(parts[i][0], parts[i][1]), `${level} ${parts[i][0]}`);
+      for (const p of s.players.slice(0, 40)) {
+        assert.equal(JSON.stringify(playerProfile(other, p.id)), JSON.stringify(playerProfile(s, p.id)), `${level} profile ${p.id}`);
+        assert.equal(JSON.stringify(playerAnalyticsView(other, p.id)), JSON.stringify(playerAnalyticsView(s, p.id)), `${level} analytics ${p.id}`);
+        if (level !== "afl")
+          for (const role of ["hitter", "pitcher"] as const)
+            assert.equal(JSON.stringify(similarView(other, level, p.id, role)), JSON.stringify(similarView(s, level, p.id, role)), `${level} similar ${role} ${p.id}`);
+      }
+    }
+  });
+
   test("a level that fails to load, or a read that cannot start, fails the export (no snapshot)", async (t) => {
     const dir = path.join(tmp(), "snap");
     t.after(() => rmSync(path.dirname(dir), { recursive: true, force: true }));
@@ -414,11 +479,11 @@ describe("1d. data source selection", () => {
     const end = index.indexOf("return competitionLevelCache({\n    ...common,\n    load: dbLevelLoader");
     assert.ok(start > 0 && end > start, "snapshot and database branches found");
     const snapshotBranch = index.slice(start, end);
-    assert.match(snapshotBranch, /snapshotSource\(source\.dir, DATA_SEASON\)/);
+    assert.match(snapshotBranch, /snapshotSource\(source\.dir, DATA_SEASON, \{ views: \{ fingerprint: process\.env\.PT_SOURCE_FINGERPRINT \} \}\)/);
     assert.doesNotMatch(snapshotBranch, /getDatabase|loadIngestionVersion/);
     // The database client is only created lazily inside the database branch.
     assert.doesNotMatch(index.slice(0, index.indexOf("function createSourceCache")), /getDatabase\(\)/);
-    for (const f of ["snapshot-store.ts", "snapshot-format.ts", "data-source.ts"])
+    for (const f of ["snapshot-store.ts", "snapshot-format.ts", "data-source.ts", "views-store.ts", "views-format.ts", "views-build.ts", "views-fingerprint.ts"])
       assert.doesNotMatch(src(`src/services/competition/${f}`), /@\/db|from "pg"|drizzle/, f);
     assert.match(src("src/instrumentation.ts"), /PT_DATA_SOURCE !== "snapshot"/);
   });
@@ -426,7 +491,8 @@ describe("1d. data source selection", () => {
   test("snapshot data is git-ignored and built only by the Vercel build", () => {
     assert.match(src(".gitignore"), /^\.data-snapshot\/$/m);
     const pkg = JSON.parse(src("package.json"));
-    assert.equal(pkg.scripts["build:vercel"], "npm run -s snapshot:export && next build");
+    // Precomputed view models are computed from the exported files, between export and build.
+    assert.equal(pkg.scripts["build:vercel"], "npm run -s snapshot:export && npm run -s snapshot:views && next build");
     assert.equal(pkg.scripts.build, "next build", "the single-server build is unchanged");
     const vercel = JSON.parse(src("vercel.json"));
     assert.equal(vercel.buildCommand, "npm run build:vercel");
@@ -507,7 +573,7 @@ describe("3. CDN caching", () => {
   });
 
   test("only public data pages; never /health or development pages", () => {
-    assert.deepEqual([...CDN_CACHED_ROUTES], ["/", "/players", "/players/:id", "/trends", "/data", "/robots.txt", "/sitemap.xml"]);
+    assert.deepEqual([...CDN_CACHED_ROUTES], ["/", "/players", "/players/:id", "/compare", "/watchlist", "/orgs", "/orgs/:slug", "/trends", "/data", "/robots.txt", "/sitemap.xml"]);
     // /trends/data sets its header itself (a next.config header would override its error no-store).
     assert.ok(!CDN_CACHED_ROUTES.includes("/trends/data" as never));
     const sources = new Set(cdnCacheRules(true).map((r) => r.source));
@@ -532,7 +598,7 @@ describe("3. CDN caching", () => {
   const RSC_HASH = "1a2b3c4d5e";
 
   test("plain document and data requests to public routes are cached, with any query string", () => {
-    for (const url of ["/", "/players", "/players?level=aa&sort=mom&dir=asc", "/players?q=smith", "/players?utm_source=x", "/players/0a3576f9-75f2-4be1-8342-a820c380ba31", "/players/0a3576f9-75f2-4be1-8342-a820c380ba31?level=aa", "/trends", "/trends?level=aaa", "/data", "/robots.txt", "/sitemap.xml"])
+    for (const url of ["/", "/players", "/players?level=aa&sort=mom&dir=asc", "/players?q=smith", "/players?utm_source=x", "/players/0a3576f9-75f2-4be1-8342-a820c380ba31", "/players/0a3576f9-75f2-4be1-8342-a820c380ba31?level=aa", "/compare", "/compare?level=aa&ids=0a3576f9-75f2-4be1-8342-a820c380ba31,1b3576f9-75f2-4be1-8342-a820c380ba31", "/watchlist", "/watchlist?ids=0a3576f9-75f2-4be1-8342-a820c380ba31,1b3576f9-75f2-4be1-8342-a820c380ba31", "/orgs", "/orgs/nyy", "/orgs/0a3576f9-75f2-4be1-8342-a820c380ba31", "/trends", "/trends?level=aaa", "/data", "/robots.txt", "/sitemap.xml"])
       assert.equal(cdnHeaderFor(url), CDN_CACHE_VALUE, url);
     assert.equal(cdnHeaderFor("/trends/data?view=map&level=aa&role=hitter&window=14d"), null, "set by the route, not next.config");
     // Ordinary browser headers do not matter.
@@ -616,7 +682,7 @@ describe("3. CDN caching", () => {
   });
 
   test("never cached: health, development pages, retired routes, assets, trailing-slash variants", () => {
-    for (const url of ["/health", "/analytics/models", "/analytics", "/market", "/news", "/teams/x", "/organizations/x", "/screener", "/players/x/y", "/icon.png", "/_next/static/chunks/a.js", "/_vercel/insights/script.js"])
+    for (const url of ["/health", "/analytics/models", "/analytics", "/market", "/news", "/teams/x", "/organizations/x", "/screener", "/players/x/y", "/orgs/x/y", "/icon.png", "/_next/static/chunks/a.js", "/_vercel/insights/script.js"])
       assert.equal(cdnHeaderFor(url), null, url);
     // Path matching is not strict, so `/players/` matches; Next.js answers it with a permanent 308
     // to `/players` (deterministic, checked in scripts/cdn-cache.e2e.ts), which is safe to cache.

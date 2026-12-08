@@ -56,14 +56,14 @@ a:hover {
  * Links inside running text are underlined, so they are not distinguished by colour alone
  * (WCAG 1.4.1). Standalone links (navigation, tables, lists, controls) keep the clean look.
  */
-:where(p, .prose, .table-note, .afl-notice, .mixed-level-note, .method-list, .method-steps, .glossary dd)
+:where(p, .prose, .table-note, .afl-notice, .mixed-level-note, .method-list, .method-steps, .compare-steps, .trend-row-context, .glossary dd)
   a:not(.button-link):not(.reset-button) {
   text-decoration: underline;
   text-decoration-color: rgb(18 103 106 / 0.45);
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
-:where(p, .prose, .table-note, .afl-notice, .mixed-level-note, .method-list, .method-steps, .glossary dd)
+:where(p, .prose, .table-note, .afl-notice, .mixed-level-note, .method-list, .method-steps, .compare-steps, .trend-row-context, .glossary dd)
   a:not(.button-link):not(.reset-button):hover {
   text-decoration-color: currentColor;
 }
@@ -206,6 +206,54 @@ h3 {
   color: var(--text);
   font-size: 12px;
   padding: 4px 0;
+}
+/* Header typeahead (T-205): the suggestion list drops below the search frame. */
+.global-search {
+  position: relative;
+}
+.typeahead {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.typeahead-list {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: -1px;
+  right: -1px;
+  z-index: 40;
+  margin: 0;
+  padding: 2px 0;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 8%);
+}
+.typeahead-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 11px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+.typeahead-list li.active {
+  background: var(--surface);
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+.typeahead-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.typeahead-meta {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
 }
 .global-search input::placeholder {
   color: var(--muted);
@@ -1624,6 +1672,22 @@ a.reset-button {
   padding: 0 6px;
   font-size: 12px;
 }
+.directory-controls .filter-inline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.directory-controls .filter-inline select {
+  max-width: 90px;
+}
+.directory-controls .filter-group input[type="number"] {
+  width: 64px;
+  height: 30px;
+  min-height: 0;
+  border: 1px solid var(--border);
+  padding: 0 6px;
+  font-size: 12px;
+}
 .directory-controls .button-link {
   display: inline-flex;
   align-items: center;
@@ -1706,6 +1770,32 @@ a.reset-button {
 .pagination > [aria-disabled="true"] {
   color: var(--disabled);
 }
+/* T-206: pick players in the directory and open /compare (works as a plain GET form). */
+.directory-compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+}
+.directory-compare .apply-button {
+  height: 26px;
+  font-size: 12px;
+}
+.directory-compare .apply-button:disabled {
+  border-color: var(--border);
+  background: #f2f4f4;
+  color: var(--disabled);
+}
+.directory-compare-hint {
+  color: var(--muted);
+}
+.compare-pick {
+  margin: 0;
+  accent-color: #226c6e;
+}
 .directory-count {
   padding: 7px 12px;
   border-bottom: 1px solid var(--border);
@@ -1730,7 +1820,8 @@ a.reset-button {
   color: var(--subtle);
   font-size: 10px;
 }
-.directory .data-table td:nth-child(2) {
+/* The player column stays visible while scrolling sideways (second column, or third after "Cmp"). */
+.directory .data-table td:has(> .player-cell) {
   position: sticky;
   left: 0;
   z-index: 1;
@@ -1777,6 +1868,13 @@ a.reset-button {
   }
   .directory-controls .filter-group select {
     max-width: none;
+    width: 100%;
+  }
+  .directory-controls .filter-inline > label {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .directory-controls .filter-group .filter-inline input[type="number"] {
     width: 100%;
   }
   .directory-search {
@@ -2482,4 +2580,258 @@ a:has(> .link-hint) {
   .link-hint[data-pending="true"] {
     animation: link-hint-show 0s linear 150ms forwards;
   }
+}
+
+/* ------------------------------------------------------------------------------------------
+ * Player comparison (/compare): players as columns, statistics as rows. Same density and
+ * palette as .data-table; the best value of a row is bold on a faint teal tint.
+ * ---------------------------------------------------------------------------------------- */
+.compare-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.compare-notices {
+  margin: 0 0 12px;
+}
+.compare-notices p,
+.compare-notices li {
+  margin: 0;
+}
+ul.compare-notices {
+  padding-left: 26px;
+}
+.compare-meta {
+  margin-top: 0;
+}
+.compare-empty p {
+  margin: 0 0 6px;
+}
+.compare-steps {
+  margin: 0;
+  padding-left: 18px;
+}
+.compare-scroll {
+  max-height: none;
+}
+.compare-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+  min-width: 100%;
+}
+.compare-table th,
+.compare-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #e0e5e5;
+  text-align: right;
+  vertical-align: top;
+}
+.compare-table thead th {
+  background: #edf2f1;
+  border-bottom: 1px solid #adbfbd;
+  color: #354f50;
+  font-size: 11px;
+  min-width: 150px;
+}
+.compare-table thead th.compare-stat-head {
+  min-width: 0;
+  text-align: left;
+  font-size: 10px;
+  vertical-align: bottom;
+}
+.compare-table tbody th[scope="row"] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #fff;
+  color: #354f50;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+}
+.compare-table .compare-group th {
+  background: #f6f8f8;
+  color: #354f50;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.compare-table td {
+  color: #344244;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+.compare-table td.best {
+  background: #eef5f3;
+}
+.compare-table td.best strong {
+  font-weight: 700;
+}
+.compare-player > a,
+.compare-player > span {
+  display: block;
+}
+.compare-context,
+.compare-detail {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 400;
+  white-space: normal;
+}
+.compare-notice {
+  color: var(--warning);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: normal;
+}
+.compare-unknown {
+  color: var(--muted);
+}
+.compare-table .compare-remove {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: 10px;
+  font-weight: 400;
+}
+.compare-add label {
+  align-self: center;
+  font-size: 11px;
+  font-weight: 600;
+}
+.profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.profile-actions .button-link {
+  margin-left: 0;
+}
+
+/* ------------------------------------------------------------------------------------------
+ * Watchlist (T-202): star toggles on directory rows, profiles and /watchlist. Stars live only in
+ * this browser; the server renders the neutral (unstarred) state and the stored state appears
+ * after hydration.
+ * ---------------------------------------------------------------------------------------- */
+.player-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.watch-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 24px;
+  min-height: 24px;
+  margin: -4px 0 -4px -6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--subtle);
+  vertical-align: middle;
+}
+.watch-star:hover {
+  color: var(--link-hover);
+}
+.watch-star[aria-pressed="true"] {
+  color: var(--link);
+}
+.watch-star[aria-disabled="true"] {
+  color: var(--disabled);
+  cursor: not-allowed;
+}
+.watch-star.labelled {
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid #b7c5c4;
+  background: #fff;
+  color: #3f5859;
+  font-size: 11px;
+}
+.watch-star.labelled[aria-pressed="true"] {
+  border-color: var(--link);
+  background: #eef5f3;
+  color: var(--link);
+}
+.watch-star.labelled[aria-disabled="true"] {
+  color: var(--disabled);
+}
+.watch-message {
+  color: var(--warning);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: normal;
+}
+.watch-status {
+  margin: 0 0 12px;
+}
+.watch-empty p + p {
+  margin-top: 6px;
+}
+.watch-section {
+  margin-top: 14px;
+}
+.watch-section h2 {
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+.watch-sample {
+  color: var(--subtle);
+  font-size: 10px;
+}
+.watch-missing .watch-star {
+  margin: -4px 0;
+}
+
+/* Organization pages (T-204) */
+.org-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 14px;
+  font-size: 12px;
+}
+.org-jump > span {
+  display: inline-flex;
+  gap: 6px;
+}
+.org-jump a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  min-width: 24px;
+}
+.org-jump > span > a:first-child {
+  font-weight: 600;
+}
+.org-level {
+  margin-bottom: 22px;
+}
+.org-level > h2 {
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+.org-affiliate {
+  margin-bottom: 16px;
+}
+.org-affiliate .section-heading {
+  margin-bottom: 6px;
+}
+.org-affiliate h3 {
+  font-size: 13px;
+  margin: 0;
+}
+.org-affiliate .data-table + .data-table,
+.org-affiliate .scroll-region + .scroll-region {
+  margin-top: 8px;
 }

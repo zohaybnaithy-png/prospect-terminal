@@ -143,8 +143,9 @@ interface Tracked {
 }
 
 /** A fresh browser context with its own client address (rate limits stay per test) and a request log. */
-async function open(): Promise<Tracked> {
+async function open({ javaScriptEnabled = true } = {}): Promise<Tracked> {
   const ctx = await browser!.newContext({
+    javaScriptEnabled,
     viewport: { width: 1366, height: 900 },
     extraHTTPHeaders: { "x-vercel-forwarded-for": `198.51.100.${ip++ % 250}` },
   });
@@ -534,6 +535,372 @@ describe("responses unchanged", () => {
     } finally {
       await t.ctx.close();
     }
+  });
+});
+
+describe("player comparison", () => {
+  test("profile → Add to compare → compare page shows the player; a pasted profile link adds another", async () => {
+    const t = await open();
+    try {
+      await t.page.goto(`${base}/players?level=aa`, { waitUntil: "networkidle" });
+      const links = t.page.locator("a.player-name");
+      const hrefs = [await links.nth(0).getAttribute("href"), await links.nth(1).getAttribute("href")];
+      const names = [(await links.nth(0).textContent())!.trim(), (await links.nth(1).textContent())!.trim()];
+      const ids = hrefs.map((h) => new URL(h!, base).pathname.split("/").pop()!);
+      await clickTo(t, links.nth(0), pathIs(`/players/${ids[0]}`));
+
+      t.reset();
+      await clickTo(t, t.page.getByRole("link", { name: "Add to compare" }), pathIs("/compare"));
+      assert.deepEqual(rscRequests(t).map((r) => r.path), ["/compare"], "client navigation, one RSC request");
+      const u = new URL(t.page.url());
+      assert.deepEqual([u.searchParams.get("level"), u.searchParams.get("ids"), u.searchParams.get("role")], ["aa", ids[0], null]);
+      const main = () => t.page.locator("main").textContent();
+      assert.match((await main()) ?? "", new RegExp(`Add at least 2 players to compare\\.\\s*So far: ${names[0]}`));
+
+      // No JavaScript needed: a plain GET form, answered as a full document.
+      await t.page.fill("#compare-add", `${base}${hrefs[1]}`);
+      await Promise.all([t.page.waitForURL((x) => x.searchParams.has("add")), t.page.click("form.compare-add button[type=submit]")]);
+      await t.page.waitForLoadState("networkidle");
+      const columns = await t.page.locator("table.compare-table thead th.compare-player a.player-name").allTextContents();
+      assert.deepEqual(columns.map((c) => c.trim()), names);
+      assert.ok((await t.page.locator("table.compare-table td.best").count()) > 0, "best values marked");
+      // Removing a player is a plain link back to the one-player state.
+      await clickTo(t, t.page.getByRole("link", { name: `Remove ${names[1]} from the comparison` }), (x) => x.searchParams.get("ids") === ids[0]);
+      assert.match((await main()) ?? "", /Add at least 2 players/);
+      assert.deepEqual([...t.errors], []);
+    } finally {
+      await t.ctx.close();
+    }
+  });
+
+  test("directory → tick two players → Compare selected: client navigation; picks survive paging; max 4", async () => {
+    const t = await open();
+    try {
+      await t.page.goto(`${base}/players?level=aa&size=50`, { waitUntil: "networkidle" });
+      const boxes = t.page.locator("input.compare-pick");
+      const ids = [await boxes.nth(0).getAttribute("value"), await boxes.nth(1).getAttribute("value")];
+      await boxes.nth(0).check();
+      const button = t.page.getByRole("button", { name: "Compare selected" });
+      assert.equal(await button.isDisabled(), true, "one pick is not a comparison");
+      // A pick on page 2 joins the pick from page 1.
+      await clickTo(t, t.page.getByRole("link", { name: "Next →" }), (u) => u.searchParams.get("page") === "2");
+      const later = await boxes.nth(0).getAttribute("value");
+      await boxes.nth(0).check();
+      await boxes.nth(1).check();
+      await boxes.nth(2).check();
+      assert.equal(await boxes.nth(3).isDisabled(), true, `no more than 4 picks`);
+      await boxes.nth(2).uncheck();
+      assert.equal(await boxes.nth(3).isDisabled(), false, "unticking frees a place");
+      const page2 = [later, await boxes.nth(1).getAttribute("value")];
+      t.reset();
+      await clickTo(t, button, pathIs("/compare"));
+      assert.deepEqual(rscRequests(t).map((r) => r.path), ["/compare"], "client navigation, one RSC request");
+      const u = new URL(t.page.url());
+      assert.deepEqual([u.searchParams.get("level"), u.searchParams.get("ids")], ["aa", [ids[0], ...page2].join(",")]);
+      assert.equal(await t.page.locator("table.compare-table thead th.compare-player").count(), 3);
+      // Changing the role clears the picks: a comparison is one level and one role.
+      await t.page.goto(`${base}/players?level=aa`, { waitUntil: "networkidle" });
+      await boxes.nth(0).check();
+      await clickTo(t, t.page.getByRole("link", { name: "Pitchers" }).first(), (x) => x.searchParams.get("role") === "pitchers");
+      assert.equal(await t.page.locator("input.compare-pick:checked").count(), 0);
+      assert.ok(ids[1]);
+      assert.deepEqual([...t.errors], []);
+    } finally {
+      await t.ctx.close();
+    }
+  });
+
+  test("the directory compare form is a plain GET to /compare; /compare reads one ids field per ticked row", async () => {
+    // Form semantics from the server HTML (what a browser submits without the client handler).
+    const html = await (await fetch(`${base}/players?level=aa&role=pitchers`, { headers: { "x-vercel-forwarded-for": "198.51.100.252" } })).text();
+    const form = html.match(/<form[^>]*id="directory-compare"[^>]*>[\s\S]*?<\/form>/)?.[0] ?? "";
+    assert.match(form, /action="\/compare"/);
+    assert.match(form, /method="get"/);
+    assert.match(form, /<input type="hidden" name="level" value="aa"\/>/);
+    assert.match(form, /<input type="hidden" name="role" value="pitchers"\/>/);
+    const ids = [...html.matchAll(/<input[^>]*class="compare-pick"[^>]*>/g)].map((m) => {
+      assert.match(m[0], /form="directory-compare"/);
+      assert.match(m[0], /name="ids"/);
+      return m[0].match(/value="([^"]+)"/)![1];
+    });
+    assert.ok(ids.length >= 2, "pick boxes rendered");
+    // That submission, answered without JavaScript.
+    const t = await open({ javaScriptEnabled: false });
+    try {
+      const r = await t.page.goto(`${base}/compare?level=aa&role=pitchers&ids=${ids[0]}&ids=${ids[1]}`);
+      assert.equal(r?.status(), 200);
+      assert.equal(await t.page.locator("table.compare-table thead th.compare-player").count(), 2);
+    } finally {
+      await t.ctx.close();
+    }
+    // All levels: no pick column, a pointer to choose a level instead.
+    const all = await (await fetch(`${base}/players`, { headers: { "x-vercel-forwarded-for": "198.51.100.253" } })).text();
+    assert.ok(!all.includes("compare-pick"));
+    assert.match(all, /Choose a level to compare players side by side\./);
+  });
+
+  test("bad comparison input is a notice on a 200 page, never a 404", async () => {
+    const t = await open();
+    try {
+      const r = await t.page.goto(`${base}/compare?level=nope&ids=not-a-uuid`);
+      assert.equal(r?.status(), 200);
+      assert.match((await t.page.locator("main").textContent()) ?? "", /not recognised[\s\S]*1 invalid player id was ignored/);
+    } finally {
+      await t.ctx.close();
+    }
+  });
+});
+
+describe("without JavaScript", () => {
+  // Streamed <Suspense> content is parked in <div hidden id="S:…"> until a script moves it, so with
+  // JavaScript off those pages showed only "Loading…". Pages render in place instead.
+  test("every main page shows its content, with no hidden streamed blocks", async () => {
+    const t = await open({ javaScriptEnabled: false });
+    try {
+      const pages: [string, string][] = [
+        ["/", "main"],
+        ["/players?level=aa", "table.data-table tbody tr"],
+        ["/trends?level=aa", "main h2"],
+        ["/data", "#coverage"],
+        ["/compare", "main"],
+      ];
+      for (const [url, selector] of pages) {
+        const r = await t.page.goto(`${base}${url}`);
+        assert.equal(r?.status(), 200, url);
+        const html = await t.page.content();
+        assert.doesNotMatch(html, /<div hidden="?"? id="S:/, `${url}: streamed block left hidden`);
+        assert.doesNotMatch(html, /Loading (players|trends|prospect data|coverage|scores)…/, `${url}: loading placeholder`);
+        assert.ok(await t.page.locator(selector).first().isVisible(), `${url}: ${selector} visible`);
+      }
+    } finally {
+      await t.ctx.close();
+    }
+  });
+
+  test("directory search (Apply) and compare picks work with real clicks", async () => {
+    const t = await open({ javaScriptEnabled: false });
+    try {
+      await t.page.goto(`${base}/players?level=aa`);
+      const first = (await t.page.locator("a.player-name").first().textContent())!.trim();
+      await t.page.fill(".directory-search input[name=q]", first);
+      await Promise.all([t.page.waitForURL((u) => u.searchParams.get("q") === first), t.page.getByRole("button", { name: "Apply" }).click()]);
+      assert.equal((await t.page.locator("a.player-name").first().textContent())!.trim(), first);
+      await t.page.goto(`${base}/players?level=aa&role=pitchers`);
+      const boxes = t.page.locator("input.compare-pick");
+      const ids = [await boxes.nth(0).getAttribute("value"), await boxes.nth(1).getAttribute("value")];
+      await boxes.nth(0).check();
+      await boxes.nth(1).check();
+      await Promise.all([t.page.waitForURL((u) => u.pathname === "/compare"), t.page.getByRole("button", { name: "Compare selected" }).click()]);
+      const u = new URL(t.page.url());
+      assert.deepEqual([u.searchParams.get("level"), u.searchParams.get("role"), u.searchParams.getAll("ids")], ["aa", "pitchers", ids]);
+      assert.equal(await t.page.locator("table.compare-table thead th.compare-player").count(), 2);
+    } finally {
+      await t.ctx.close();
+    }
+  });
+});
+
+describe("organization pages", () => {
+  test("directory Org link → organization page (one RSC request) → affiliate player → profile; /orgs lists it", async () => {
+    const t = await open();
+    try {
+      await t.page.goto(`${base}/players?level=aa`, { waitUntil: "networkidle" });
+      const orgLink = t.page.locator("table.data-table tbody a[href^='/orgs/']").first();
+      const href = (await orgLink.getAttribute("href"))!;
+      const abbr = (await orgLink.textContent())!.trim();
+      t.reset();
+      await clickTo(t, orgLink, pathIs(href));
+      assert.equal(rscRequests(t).length, 1, seen(t).join(", "));
+      assert.match((await t.page.locator("main .eyebrow").first().textContent()) ?? "", new RegExp(`Organization · ${abbr}`));
+      assert.ok(await t.page.locator("main h2#level-aa").isVisible(), "Double-A section");
+      const sections = await t.page.locator("main section.org-affiliate").count();
+      assert.ok(sections >= 1, "at least one affiliate");
+      const player = t.page.locator("section.org-affiliate a.player-name").first();
+      const name = (await player.textContent())!.trim();
+      await clickTo(t, player, (u) => u.pathname.startsWith("/players/") && u.searchParams.get("level") !== null);
+      assert.match((await t.page.locator("main h1").first().textContent()) ?? "", new RegExp(name));
+      await t.page.goto(`${base}/orgs`, { waitUntil: "networkidle" });
+      assert.ok((await t.page.locator(`main a[href='${href}']`).count()) === 1, "/orgs links the organization");
+      assert.deepEqual(t.errors, []);
+    } finally {
+      await t.ctx.close();
+    }
+  });
+
+  test("unknown organizations answer HTTP 404; pages render without JavaScript", async () => {
+    const t = await open({ javaScriptEnabled: false });
+    try {
+      for (const slug of ["zzz-not-an-org", "00000000-0000-4000-8000-000000000000"]) {
+        const r = await t.page.goto(`${base}/orgs/${slug}`);
+        assert.equal(r?.status(), 404, slug);
+      }
+      const r = await t.page.goto(`${base}/orgs`);
+      assert.equal(r?.status(), 200);
+      const href = (await t.page.locator("main table a[href^='/orgs/']").first().getAttribute("href"))!;
+      const page = await t.page.goto(`${base}${href}`);
+      assert.equal(page?.status(), 200, href);
+      assert.doesNotMatch(await t.page.content(), /<div hidden="?"? id="S:/);
+      assert.ok(await t.page.locator("section.org-affiliate table.data-table tbody tr").first().isVisible());
+    } finally {
+      await t.ctx.close();
+    }
+  });
+});
+
+describe("header typeahead (T-205)", () => {
+  test("keyboard: type → one index request, none per keystroke → ArrowDown + Enter opens the profile", async () => {
+    const t = await open();
+    try {
+      await t.page.goto(`${base}/players?level=aa`, { waitUntil: "networkidle" });
+      const name = (await t.page.locator("a.player-name").first().textContent())!.trim();
+      const input = t.page.getByRole("combobox", { name: "Search players, teams or organizations" });
+      t.reset();
+      await input.focus();
+      await t.page.waitForLoadState("networkidle");
+      await input.pressSequentially(name.slice(0, 6), { delay: 30 });
+      const list = t.page.getByRole("listbox", { name: "Player suggestions" });
+      await list.waitFor();
+      const index = t.requests.filter((r) => r.path === "/search/names");
+      assert.deepEqual(index.map((r) => r.search), ["?level=aa"], seen(t).join(", "));
+      assert.equal(t.requests.length, 1, `only the index: ${seen(t).join(", ")}`);
+      assert.equal(await input.getAttribute("aria-expanded"), "true");
+      const options = list.getByRole("option");
+      assert.ok((await options.count()) >= 1);
+      assert.ok(((await options.first().textContent()) ?? "").toLowerCase().includes(name.slice(0, 6).toLowerCase()), "first suggestion matches the typed text");
+      await input.press("ArrowDown");
+      const activeId = await input.getAttribute("aria-activedescendant");
+      assert.ok(activeId, "the first option is active");
+      assert.equal(await t.page.locator(`[id="${activeId}"]`).getAttribute("aria-selected"), "true");
+      const picked = (await t.page.locator(`[id="${activeId}"] .typeahead-name`).textContent())!.trim();
+      await input.press("Enter");
+      await t.page.waitForURL((u) => u.pathname.startsWith("/players/") && u.searchParams.get("level") === "aa");
+      await t.page.waitForLoadState("networkidle");
+      assert.match((await t.page.locator("main h1").first().textContent()) ?? "", new RegExp(picked));
+      // Escape closes the list; Enter with nothing highlighted still submits the plain search.
+      await input.fill("zz");
+      await input.press("Escape");
+      assert.equal(await input.getAttribute("aria-expanded"), "false");
+      await input.fill(name.slice(0, 4));
+      await input.press("Escape");
+      await input.press("Enter");
+      await t.page.waitForURL((u) => u.pathname === "/players" && u.searchParams.get("q") === name.slice(0, 4));
+      assert.deepEqual(t.errors, []);
+    } finally {
+      await t.ctx.close();
+    }
+  });
+
+  test("the index is CDN-cacheable JSON; a stale or unknown key falls back to the directory search", async () => {
+    const r = await fetch(`${base}/search/names?level=aa`, { headers: { "x-vercel-forwarded-for": `198.51.100.${ip++ % 250}` } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("vercel-cdn-cache-control"), CDN_CACHE_VALUE);
+    const body = await r.text();
+    const index = JSON.parse(body);
+    assert.equal(index.v, 1);
+    assert.equal(index.level, "aa");
+    assert.ok(index.players.length > 0);
+    assert.ok(body.length < 50_000, `${body.length} bytes`);
+    const bad = await fetch(`${base}/search/names?level=nope`, { headers: { "x-vercel-forwarded-for": `198.51.100.${ip++ % 250}` } });
+    assert.equal(bad.status, 400);
+    assert.equal(bad.headers.get("vercel-cdn-cache-control"), null);
+    const go = (q: string) => fetch(`${base}/search/player?${q}`, { redirect: "manual", headers: { "x-vercel-forwarded-for": `198.51.100.${ip++ % 250}` } });
+    const [key, name] = index.players[0];
+    const hit = await go(new URLSearchParams({ level: "aa", id: key, q: name }).toString());
+    assert.equal(hit.status, 307);
+    assert.match(hit.headers.get("location") ?? "", /^\/players\/[0-9a-f-]{36}\?level=aa$/);
+    const miss = await go(new URLSearchParams({ level: "aa", id: "ffffffffffff", q: name }).toString());
+    assert.equal(miss.status, 307);
+    assert.equal(miss.headers.get("location"), `/players?${new URLSearchParams({ level: "aa", q: name })}`);
+    const junk = await go("level=nope&id=x");
+    assert.equal(junk.headers.get("location"), "/players");
+  });
+});
+
+describe("watchlist (per browser)", () => {
+  test("star on a directory row → /watchlist lists the player → unstar → empty; profile star persists", async () => {
+    const t = await open();
+    try {
+      await t.page.goto(`${base}/players?level=aa`, { waitUntil: "networkidle" });
+      const link = t.page.locator("a.player-name").first();
+      const name = (await link.textContent())!.trim();
+      const id = new URL((await link.getAttribute("href"))!, base).pathname.split("/").pop()!;
+      // Server HTML is neutral; the stored state appears after hydration.
+      const star = t.page.getByRole("button", { name: `Add ${name} to watchlist` });
+      await t.page.waitForSelector('button.watch-star[data-state="off"]');
+      assert.equal(await star.getAttribute("aria-pressed"), "false");
+      t.reset();
+      await star.click();
+      const starred = t.page.getByRole("button", { name: `Remove ${name} from watchlist` });
+      assert.equal(await starred.getAttribute("aria-pressed"), "true");
+      await settle(t.page);
+      assert.deepEqual(seen(t), [], "starring is local: no request");
+      assert.deepEqual(await t.page.evaluate(() => [document.cookie, JSON.parse(localStorage.getItem("pt.watchlist.v1") ?? "[]")]), ["", [id]]);
+
+      // The header tab opens /watchlist; the client puts the stored ids into the URL.
+      await clickTo(t, tab(t.page, "Watchlist"), (u) => u.pathname === "/watchlist" && u.searchParams.get("ids") === id);
+      const main = () => t.page.locator("main").textContent();
+      const rows = () => t.page.locator("main table.data-table tbody a.player-name").allTextContents();
+      assert.deepEqual((await rows()).map((n) => n.trim()), [name]);
+      assert.match((await main()) ?? "", /Double-A|AA/);
+
+      // Unstar from the watchlist itself: the URL and the table follow.
+      await t.page.getByRole("button", { name: `Remove ${name} from watchlist` }).click();
+      await t.page.waitForURL((u) => u.pathname === "/watchlist" && !u.searchParams.has("ids"));
+      await t.page.waitForLoadState("networkidle");
+      await t.page.getByText("No players on your watchlist yet.").waitFor();
+      assert.deepEqual(await rows(), []);
+      assert.equal(await t.page.evaluate(() => localStorage.getItem("pt.watchlist.v1")), null);
+
+      // Profile star (labelled) persists across a reload of the cached page.
+      await t.page.goto(`${base}/players/${id}`, { waitUntil: "networkidle" });
+      await t.page.getByRole("button", { name: `Add ${name} to watchlist` }).click();
+      await t.page.reload({ waitUntil: "networkidle" });
+      await t.page.waitForSelector('button.watch-star.labelled[data-state="on"]');
+      assert.equal(await t.page.getByRole("button", { name: `Remove ${name} from watchlist` }).getAttribute("aria-pressed"), "true");
+      assert.deepEqual([...t.errors], [], "no hydration or runtime errors");
+    } finally {
+      await t.ctx.close();
+    }
+  });
+
+  test("storage blocked: stars are disabled with an explanation, /watchlist explains, nothing crashes", async () => {
+    const t = await open();
+    try {
+      await t.ctx.addInitScript(() => {
+        Object.defineProperty(window, "localStorage", {
+          configurable: true,
+          get() {
+            throw new DOMException("The operation is insecure.", "SecurityError");
+          },
+        });
+      });
+      await t.page.goto(`${base}/players?level=aa`, { waitUntil: "networkidle" });
+      await t.page.waitForSelector('button.watch-star[data-state="unavailable"]');
+      const star = t.page.locator("button.watch-star").first();
+      assert.equal(await star.getAttribute("aria-disabled"), "true");
+      assert.match((await star.textContent()) ?? "", /Watchlist unavailable for .+: this browser is blocking site storage/);
+      // aria-disabled (not disabled): it stays focusable and says why when activated.
+      await star.focus();
+      await t.page.keyboard.press("Enter");
+      assert.match((await t.page.locator(".watch-message").first().textContent()) ?? "", /blocking site storage/);
+
+      const r = await t.page.goto(`${base}/watchlist`, { waitUntil: "networkidle" });
+      assert.equal(r?.status(), 200);
+      await t.page.getByText("This browser is blocking site storage", { exact: false }).waitFor();
+      assert.equal(new URL(t.page.url()).search, "", "no redirect loop");
+      assert.deepEqual([...t.errors], []);
+    } finally {
+      await t.ctx.close();
+    }
+  });
+
+  test("bad or unknown ids are a notice on a 200 page, never a 404", async () => {
+    const r = await fetch(`${base}/watchlist?ids=not-a-uuid,00000000-0000-4000-8000-00000000dead`, { headers: { "x-vercel-forwarded-for": "198.51.100.251" } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("set-cookie"), null, "no cookies");
+    const html = await r.text();
+    assert.match(html, /1 invalid player id was ignored\./);
+    assert.match(html, /is not in the loaded 2026 data/);
   });
 });
 
