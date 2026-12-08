@@ -239,11 +239,15 @@ explain ignored ids. Fixed: an unknown `?level=` on `/`, `/players`, `/trends` a
 text (the value is never echoed, as before); a profile asked for a level the player has no games at says which level
 it shows instead; the root 404 has the title "Page not found".
 
-### T-702 Production post-deploy check (read-only) — `ready` (risk medium)
+### T-702 Production post-deploy check (read-only) — `in-review` (branch `claude/t-702-verify-production`; owner merges: bypass-header handling)
 `scripts/verify-production.ts` (run with `node --import tsx`, no package.json change): given the Production URL,
 checks `/health` ready, one directory page per level, one profile, Deployment Protection on (anonymous request
 refused), `x-robots-tag`/robots indexing off; sends the bypass header only to the given `*.vercel.app` host, never
 prints it. Turns RELEASE_CHECKLIST "after" items into one command. Never deploys or changes anything.
+Done: `node --import tsx scripts/verify-production.ts [--deployment dpl_…]` (12 checks, GET only, refuses anything
+but a READY Production deployment on its own `*.vercel.app` host; header guard shared with `verify:preview`).
+First run 2026-12-08 against `dpl_AAdYqbkyNtk7oAwszCqTTQuuKJkB` (main `906799a`): 12/12, including a cold start
+(two 503s, then ready). Tests: `scripts/verify-production.test.ts`.
 
 ### T-703 Offseason clarity — `done` (PR #62, guarded merge 2026-12-08, staging verified 33/33)
 The 2026 season is over; pages must not read as if games are current. Where a page shows "last 7/14/30 days",
@@ -267,7 +271,7 @@ because repetition compresses away. Byte trimming cannot make pages feel faster;
 starts. Also measured: loading all five level snapshots takes ~0.2 s locally (AAA 60–80 ms, AFL 2–4 ms), a small
 part of the ~2.6 s cold start, so lazy per-level loading is not worth its complexity either.
 
-### T-705 Season leaders by level — `in-review` (branch `claude/t-705-leaders`, risk low)
+### T-705 Season leaders by level — `done` (PR #63, merged by the owner 2026-12-08)
 A `/leaders?level=` page: top 10 per stat (hitters AVG/OBP/SLG/OPS/HR/SB/BB%/K%; pitchers ERA/WHIP/K%/BB%/K-BB%/IP)
 with the level's qualification threshold stated, built from the same per-level season lines as the directory
 (no cross-level blending). Linked from the header and the home Recent Leaders card. Snapshot mode, CDN-cached like
