@@ -222,7 +222,7 @@ Regimen (owner, 2026-12-07: "finish the website working nicely by the end of 202
   **Dec 29–31** freeze: only fixes; refresh release PR #58 (staging → main) with a fresh promotion check.
 - No new methodology, ingestion, environment, Production or paid-service changes inside this milestone.
 
-### T-708 Faster clicks: prefetch on intent — `in-review` (branch `claude/speed-intent-prefetch`; owner merges: amends D-006 and its guard tests)
+### T-708 Faster clicks: prefetch on intent — `done` (PR #61, merged by the owner 2026-12-08)
 Owner, 2026-12-08: Production feels "a little slow". Measured: compressed pages are small (17–56 KB) and the region is
 `pdx1`; cached pages answer in ~90 ms, but every click is an uncached function request (profiles 0.6–0.9 s on staging,
 ~0.1–0.25 s locally; cold starts ~2.6 s). D-034: links prefetch on intent (150 ms rest or touch), so the click usually
@@ -245,10 +245,17 @@ checks `/health` ready, one directory page per level, one profile, Deployment Pr
 refused), `x-robots-tag`/robots indexing off; sends the bypass header only to the given `*.vercel.app` host, never
 prints it. Turns RELEASE_CHECKLIST "after" items into one command. Never deploys or changes anything.
 
-### T-703 Offseason clarity — `ready` (risk low)
+### T-703 Offseason clarity — `in-review` (branch `claude/t-703-offseason-clarity`, risk low)
 The 2026 season is over; pages must not read as if games are current. Where a page shows "last 7/14/30 days",
 recent results or the score strip, state the as-of date ("2026 season final · through Sep 13" / AFL "through
 Nov 15") so a December visitor reads windows as end-of-season. No change to Momentum values or windows.
+Done: `seasonProgress` (read-model) calls a level's season final when it has completed games and nothing after
+the latest one is left to play (cancelled games ignored; schedule only, never the wall clock). The score strip
+says "2026 season final · through Sep 20" or "Through Oct 31 · 20 later games not loaded" (snapshot data cannot
+pick up later games) and, in snapshot mode, no longer lists stale "next scheduled" games. Home shows the same line
+under the level picker; profiles say "season final, stats through …" and "Last 14 days to Sep 20"; trends say
+"2026 season final"; the "Live data" tag is now "Real data". Found: the AFL snapshot stops at Oct 31 with 20 later
+games unloaded (data refresh is owner-gated ingestion), so the AFL honestly reads as not final.
 
 ### T-704 Directory payload trim — `ready` (risk medium)
 `/players` HTML is ~390 KB per level page. Measure HTML + RSC bytes per page; cut duplication (e.g. row data sent

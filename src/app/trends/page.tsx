@@ -13,6 +13,7 @@ import { MOMENTUM_SETTINGS } from "@/analytics/config";
 import { analyticsContextFor } from "@/analytics/views";
 import { trendComparable, trendMapPoints, trendRiserLists } from "@/services/competition/prepare";
 import { shortDate } from "@/lib/format";
+import { seasonProgress } from "@/services/afl/read-model";
 import { analyticsDebugEnabled } from "@/analytics/debug";
 
 export const metadata: Metadata = { title: "Prospect trends", alternates: { canonical: "/trends" } };
@@ -72,7 +73,8 @@ async function Trends({ searchParams }: { searchParams: SearchParams }) {
     <div className="trends-stack">
       {nav}
       <p className="table-note">
-        {level.label}, through {shortDate(ctx.ds.asOf)} (latest completed{" "}
+        {level.label}, {seasonProgress(ls.snapshot).complete ? `${ls.snapshot.season.year} season final, ` : ""}through{" "}
+        {shortDate(ctx.ds.asOf)} (latest completed{" "}
         {level.label} game). Rankings and percentiles are within{" "}
         {level.label} only; levels are not compared with each other. A window
         is shown as unavailable when players have no earlier games at this

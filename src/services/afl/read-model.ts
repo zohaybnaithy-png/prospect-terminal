@@ -8,7 +8,7 @@ import {
   aggregatePitching,
   windowBounds,
 } from "@/statistics/aggregate";
-import { ageOn } from "@/lib/format";
+import { ageOn, shortDate } from "@/lib/format";
 import type {
   AflGame,
   AflOrganization,
@@ -44,6 +44,38 @@ export function aflAsOf(s: AflSnapshot): string | null {
     (max, g) => (max === null || g.date > max ? g.date : max),
     null,
   );
+}
+
+/**
+ * Whether the level's season is over in this data (T-703): complete when it has completed games
+ * and no game after the latest one is still to be played (cancelled games do not count). Derived
+ * from the schedule alone, never the wall clock.
+ */
+export interface SeasonProgress {
+  through: string | null;
+  complete: boolean;
+  /** Games dated after `through` that are not final or cancelled. */
+  remaining: number;
+}
+
+export function seasonProgress(s: AflSnapshot): SeasonProgress {
+  const through = aflAsOf(s);
+  const remaining = through
+    ? s.games.filter((g) => g.date > through && g.status !== "final" && g.status !== "cancelled").length
+    : 0;
+  return { through, complete: through !== null && remaining === 0, remaining };
+}
+
+/**
+ * One-line season status, e.g. "2026 season final · through Sep 20". `frozen` = snapshot data,
+ * which cannot pick up later games: remaining games are "not loaded" rather than "scheduled".
+ */
+export function seasonStatusText(p: SeasonProgress, year: number, frozen: boolean) {
+  if (!p.through) return "No completed games yet";
+  const date = shortDate(p.through);
+  if (p.complete) return `${year} season final · through ${date}`;
+  const games = `${p.remaining} later game${p.remaining === 1 ? "" : "s"}`;
+  return `Through ${date} · ${games} ${frozen ? "not loaded" : "scheduled"}`;
 }
 
 export function aflWindowBounds(s: AflSnapshot, window: AflWindow) {

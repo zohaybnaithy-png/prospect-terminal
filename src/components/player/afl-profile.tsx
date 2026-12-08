@@ -14,6 +14,7 @@ import {
   formatPct,
   formatRate,
   inningsFromOuts,
+  seasonProgress,
   type AflPlayerProfile,
   type BattingAggregate,
   type PitchingAggregate,
@@ -102,17 +103,20 @@ export function AflPlayerProfileView({
   );
   const similar = similarRoles.map((r) => similarView(snapshot, level, player.id, r));
   const recent = profile.windows["14d"];
+  // Dated, so an offseason visitor reads it as the end of the season (T-703).
+  const recentLabel = asOfLabel ? `Last 14 days to ${asOfLabel}` : "Last 14 days";
+  const seasonFinal = seasonProgress(snapshot).complete;
   const strips = [
     hasBatting && (
       <div key="b" className="strip-group">
         <BattingStrip label={`${lvl.short} season`} s={season.batting!} />
-        <BattingStrip label="Last 14 days" s={recent.batting} />
+        <BattingStrip label={recentLabel} s={recent.batting} />
       </div>
     ),
     hasPitching && (
       <div key="p" className="strip-group">
         <PitchingStrip label={`${lvl.short} season`} s={season.pitching!} />
-        <PitchingStrip label="Last 14 days" s={recent.pitching} />
+        <PitchingStrip label={recentLabel} s={recent.pitching} />
       </div>
     ),
   ];
@@ -127,7 +131,7 @@ export function AflPlayerProfileView({
         <header className="player-header">
           <p className="eyebrow">
             {snapshot.season.name}
-            {asOfLabel && ` · stats through ${asOfLabel}`}
+            {asOfLabel && (seasonFinal ? ` · season final, stats through ${asOfLabel}` : ` · stats through ${asOfLabel}`)}
           </p>
           <h1>{player.name}</h1>
           <div className="context-line">
