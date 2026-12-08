@@ -210,6 +210,54 @@ dimensions (furthest by weighted contribution), a Compare link; honest states fo
 group, no close match. `/data#similarity` explains the method and that it is a browsing aid, not a projection.
 Acceptance: unit tests, lint/typecheck/test/build, CI, verify:preview.
 
+## Milestone 7 — Launch polish (target: private Production working well by 2026-12-31)
+
+Regimen (owner, 2026-12-07: "finish the website working nicely by the end of 2026", no check-ins):
+- The nightly run and any interactive session take the first `ready` task below; one task per PR, risk low/medium,
+  merged only through `npm run merge:staging` (5/24h cap). Owner-gated items are listed once in PROJECT_STATUS.md and
+  never block the next ready task.
+- Every PR: lint, typecheck, `npm test`, build, relevant e2e, CI green, `verify:preview` all pass. Before merge, an
+  independent review (qa-engineer for UI, security-reviewer for anything touching headers, scripts or data paths).
+- Weekly targets: **Dec 8–14** T-701, T-702, T-703 · **Dec 15–21** T-704, T-705 · **Dec 22–28** T-706, T-707 ·
+  **Dec 29–31** freeze: only fixes; refresh release PR #58 (staging → main) with a fresh promotion check.
+- No new methodology, ingestion, environment, Production or paid-service changes inside this milestone.
+
+### T-701 Error and edge-state sweep — `ready` (risk low)
+Every route answers bad input honestly instead of a 500 or a blank page: unknown `?level=`, unknown player id,
+unknown org slug, `/compare` with 0/1/5 ids or ids from different levels, `/watchlist?ids=` with junk, empty search.
+The 404 page gets its own `<title>` ("Not found"). A test (or e2e) per case.
+
+### T-702 Production post-deploy check (read-only) — `ready` (risk medium)
+`scripts/verify-production.ts` (run with `node --import tsx`, no package.json change): given the Production URL,
+checks `/health` ready, one directory page per level, one profile, Deployment Protection on (anonymous request
+refused), `x-robots-tag`/robots indexing off; sends the bypass header only to the given `*.vercel.app` host, never
+prints it. Turns RELEASE_CHECKLIST "after" items into one command. Never deploys or changes anything.
+
+### T-703 Offseason clarity — `ready` (risk low)
+The 2026 season is over; pages must not read as if games are current. Where a page shows "last 7/14/30 days",
+recent results or the score strip, state the as-of date ("2026 season final · through Sep 13" / AFL "through
+Nov 15") so a December visitor reads windows as end-of-season. No change to Momentum values or windows.
+
+### T-704 Directory payload trim — `ready` (risk medium)
+`/players` HTML is ~390 KB per level page. Measure HTML + RSC bytes per page; cut duplication (e.g. row data sent
+twice, unused columns in the payload) without changing what is shown. Report before/after bytes and warm timings
+from `verify:preview`; no regressions on other pages.
+
+### T-705 Season leaders by level — `ready` (risk low)
+A `/leaders?level=` page: top 10 per stat (hitters AVG/OBP/SLG/OPS/HR/SB/BB%/K%; pitchers ERA/WHIP/K%/BB%/K-BB%/IP)
+with the level's qualification threshold stated, built from the same per-level season lines as the directory
+(no cross-level blending). Linked from the header and the home Recent Leaders card. Snapshot mode, CDN-cached like
+the directory, works without JavaScript.
+
+### T-706 Final QA pass — `ready` after T-701..T-705 (risk low)
+qa-engineer run on the staging Preview: every route at desktop and mobile widths, keyboard navigation, a11y scan,
+console/network errors, timings vs the T-102 baseline. Fix what it finds in small PRs.
+
+### T-707 Release refresh — `ready` after T-706 (risk low)
+Re-run `scripts/promotion-check.ts` on the final staging commit; update release PR #58's body with the report and
+the list of user-visible changes since `main`. The owner sets Production env vars and merges; the agent then runs
+T-702's check against Production and records the result in PROJECT_STATUS.md.
+
 ## Milestone 5–6 — Data breadth and launch (owner-gated)
 
 ### T-501 Prior seasons ingestion — `needs-approval` (live ingestion + Neon capacity)
@@ -232,7 +280,7 @@ Run in order, reporting after each step:
 2. A read-only preview of every season: MiLB 2012–2019 and 2021, MLB 2013–2026.
 3. The apply, with explicit approval.
 ### T-502 In-season automatic refresh — `needs-approval` (Vercel deploy hook + scheduler secret)
-### T-603 Promotion check staging → main — `in-review` (branch `claude/promotion-check`)
+### T-603 Promotion check staging → main — `done` (PR #57, merged 2026-12-07; staging `182d76e` verified 33/33; release PR #58 opened with its report)
 Read-only `scripts/promotion-check.ts` (+ support, tests) for RELEASE_CHECKLIST.md C: verifies the staging commit,
 fast-forward, merge halt, range notes (migration 0004 is not read by the site; the build guard needs
 `PT_DATA_SOURCE=snapshot` on Production), and lists owner-only items (env, protection, plan, approval, licensing).
