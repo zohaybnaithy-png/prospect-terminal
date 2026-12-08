@@ -9,6 +9,8 @@ import {
   playerProfile,
   recentPerformers,
   scoreboard,
+  seasonProgress,
+  seasonStatusText,
   formatRate,
   inningsFromOuts,
 } from "../src/services/afl/read-model";
@@ -289,6 +291,24 @@ test("scoreboard shows the latest completed date and the next scheduled date", (
   const s = snapshot();
   s.games[4].homeScore = 3; // a stray score on a scheduled game is not displayed
   assert.equal(scoreboard(s)[1].homeScore, null);
+});
+
+test("season status: complete only when nothing after the latest final game is left to play (T-703)", () => {
+  const s = snapshot();
+  const open = seasonProgress(s);
+  assert.equal(open.complete, false);
+  assert.ok(open.remaining > 0);
+  assert.equal(seasonStatusText(open, 2026, true), `Through Oct 25 · ${open.remaining} later game${open.remaining === 1 ? "" : "s"} not loaded`);
+  assert.match(seasonStatusText(open, 2026, false), /scheduled$/);
+  // Cancelled games never keep a season open; final games define the date.
+  for (const g of s.games) if (g.date > open.through! && g.status !== "final") g.status = "cancelled";
+  const done = seasonProgress(s);
+  assert.deepEqual(done, { through: "2026-10-25", complete: true, remaining: 0 });
+  assert.equal(seasonStatusText(done, 2026, true), "2026 season final · through Oct 25");
+  // No completed games: never "final".
+  const empty = seasonProgress({ ...s, games: s.games.map((g) => ({ ...g, status: "scheduled" })) });
+  assert.equal(empty.complete, false);
+  assert.equal(seasonStatusText(empty, 2026, true), "No completed games yet");
 });
 
 test("player profile builds windows, a complete-games-only game log, and roster history", () => {

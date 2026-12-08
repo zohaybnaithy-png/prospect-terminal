@@ -23,6 +23,7 @@ import { LevelNav } from "@/components/levels/level-nav";
 import { LevelMoves } from "@/components/home/level-moves";
 import { ComingSoonPanel } from "@/components/home/coming-soon";
 import { levelMoves } from "@/services/competition/moves";
+import { SeasonStatusNote } from "@/components/levels/season-status";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -91,6 +92,7 @@ async function HomeDashboard({ searchParams }: { searchParams: SearchParams }) {
         shown={ls.level}
         requested={requested}
       />
+      <SeasonStatusNote snapshot={ls.snapshot} levelLabel={level.label} />
       <div className="homepage-grid">
         <div className="homepage-main">
           <TrendingProspects

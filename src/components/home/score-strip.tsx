@@ -1,7 +1,8 @@
 import Link from "@/components/ui/app-link";
 import { getCompetitionData, DATA_SEASON } from "@/services/competition";
 import { defaultLevel } from "@/services/competition/model";
-import { aflAsOf, scoreboard } from "@/services/afl/read-model";
+import { scoreboard, seasonProgress, seasonStatusText } from "@/services/afl/read-model";
+import { dataSource } from "@/services/competition/data-source";
 import { levelById, type LevelId } from "@/services/players/levels";
 import { AflTeamLink } from "@/components/afl/links";
 import { aflDataNoticeText } from "@/components/afl/data-notice";
@@ -52,12 +53,17 @@ export async function ScoreStrip() {
     );
   const level = defaultLevel(data.levels)!;
   const snapshot = data.levels.find((l) => l.level === level)!.snapshot;
-  const games = scoreboard(snapshot, 8, level);
-  const asOf = aflAsOf(snapshot);
+  const progress = seasonProgress(snapshot);
+  // Snapshot data is frozen at build time, so its "next scheduled" games may long be past (T-703):
+  // show only completed dates there. A live database keeps showing the next scheduled date.
+  const frozen = dataSource().kind === "snapshot";
+  const games = scoreboard(snapshot, 8, level).filter(
+    (g) => !frozen || (progress.through !== null && g.date <= progress.through),
+  );
   return (
     <StripShell
       level={level}
-      detail={asOf ? `Through ${shortDate(asOf)}` : "No completed games yet"}
+      detail={seasonStatusText(progress, snapshot.season.year, frozen)}
     >
       {games.length ? (
         <div
