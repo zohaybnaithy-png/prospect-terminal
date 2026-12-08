@@ -13,8 +13,8 @@
  *   A11Y_MAX_TARGETS  element selectors listed per violation and page (default 10)
  *
  * Each page is scanned at a desktop (1366 px) and a phone (390 px) width, as loaded and again with
- * every <details> disclosure and the phone filter panel open. Player profiles are
- * discovered from the directory, so the scan works on any data set. Progress goes to stderr; stdout
+ * every <details> disclosure and the phone filter panel open. Player profiles and one organization
+ * page are discovered from the directory and `/orgs`, so the scan works on any data set. Progress goes to stderr; stdout
  * carries only the final JSON report.
  */
 import { readFileSync } from "node:fs";
@@ -56,6 +56,16 @@ async function profilePaths(page: Page): Promise<string[]> {
     if (href) found.push(href);
   }
   return found;
+}
+
+async function orgPaths(page: Page): Promise<string[]> {
+  await page.goto(`${base}/orgs`, { waitUntil: "networkidle" });
+  const href = await page
+    .locator("a[href^='/orgs/']")
+    .first()
+    .getAttribute("href")
+    .catch(() => null);
+  return href ? [href] : [];
 }
 
 async function scan(page: Page) {
@@ -103,9 +113,13 @@ async function main() {
       "/players?role=pitchers",
       "/players?level=afl",
       "/trends",
+      "/leaders",
+      "/orgs",
+      "/compare",
       "/data",
       "/watchlist",
       ...(await profilePaths(discover)),
+      ...(await orgPaths(discover)),
       "/this-page-does-not-exist",
       ...(process.env.A11Y_PATHS?.split(",").map((p) => p.trim()).filter(Boolean) ?? []),
     ];

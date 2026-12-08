@@ -3,6 +3,7 @@
 Last updated: 2026-12-07. Read this first, then docs/TASKS.md.
 
 ## Current state
+- 2026-12-08 (nightly): T-706 final QA pass found no defects (axe 0 violations on 19 routes at both widths; 22 routes × 2 widths clean for status, titles, overflow, console, keyboard focus); staging `e048c56` verified 33/33, timings at or under the T-102 baseline (`docs/reports/final-qa-2026-12.md`). T-702 (#64) awaits the owner; next T-707.
 - 2026-12-08: #62 (T-703) guarded-merged → staging `430024a`, staging verified 33/33. T-704 dropped after measuring (compressed pages already 30–47 KB; trimming saves ~1 KB). T-705 season leaders in review.
 - 2026-12-08: owner merged #61 (T-708 prefetch on intent) → staging `64dcabf`. T-703 offseason clarity in review: pages now say "2026 season final · through …"; the AFL snapshot ends Oct 31 with 20 later games not loaded (refresh needs owner-approved ingestion).
 - 2026-12-08: owner reports Production "a little slow" → T-708 (D-034 prefetch on intent) PR, owner merges. Cold starts (~2.6 s first request after idle) remain; reducing them needs either Vercel settings (owner) or lazy per-level snapshot loading (agent follow-up, measure first).
