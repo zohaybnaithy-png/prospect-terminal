@@ -67,6 +67,7 @@ export const CDN_CACHED_ROUTES = [
   "/orgs",
   "/orgs/:slug",
   "/trends",
+  "/leaders",
   "/data",
   "/robots.txt",
   "/sitemap.xml",
