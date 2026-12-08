@@ -3,6 +3,7 @@
 Last updated: 2026-12-07. Read this first, then docs/TASKS.md.
 
 ## Current state
+- 2026-12-08: owner merged #58 → `main` `906799a`; private Production deployment `dpl_AAdYqbkyNtk7oAwszCqTTQuuKJkB` built in snapshot mode (build guard passed; snapshot `eafb38a0abe8`, 5 levels, same as staging), Deployment Protection on (anonymous `/`, `/health`, `/players` → 302 to Vercel SSO). Rollback target: previous Production `prospect-terminal-mv54aos78`. Page-level checks behind protection wait for T-702 or the owner's signed-in browser (`verify:preview` refuses Production by design).
 - 2026-12-07: staging `182d76e` (PR #57 promotion check) verified 33/33 (`dpl_HYTUzxW6H7XkPf5s1WoFtjLhnsYk`, snapshot `eafb38a0abe8`). Release PR #58 (staging → main, private Production D-033) opened with the promotion report; its only ⛔ item is the local merge-halt file, which the owner must remove. Milestone 7 (launch polish by 2026-12-31) added to TASKS.md.
 - `staging` = `04c446b` (PRs #22–#36 and #38 merged: through T-104 docs, T-105 guarded merge, T-202 watchlist, T-204 organization pages, T-205 typeahead, T-206 directory compare picks, T-207 pages without JavaScript, T-305 golden note). `main` = `edc0084`, untouched.
 - `staging` Preview `dpl_3awSNJ1y9h8bJEDoj9bpuZSMT5Nb` passes `verify:preview` 33/33: snapshot mode, views on,
