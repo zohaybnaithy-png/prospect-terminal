@@ -24,10 +24,14 @@ describe("router cache", () => {
     assert.deepEqual(config.experimental?.staleTimes, { dynamic: 300 });
   });
 
-  test("no aggressive prefetching: the wrapper still defaults to prefetch off and nothing opts in", async () => {
-    const { default: Link } = await import("../src/components/ui/app-link");
-    const el = Link({ href: "/players", children: "x" }) as { props: { prefetch: unknown } };
-    assert.equal(el.props.prefetch, false);
+  test("no aggressive prefetching: the wrapper defaults to prefetch off until intent (D-034) and nothing opts in", async () => {
+    const { linkPrefetch } = await import("../src/components/ui/app-link");
+    assert.equal(linkPrefetch(undefined, false), false, "off on render and in view");
+    assert.equal(linkPrefetch(undefined, true), true, "on only after intent");
+    const wrapper = src("src/components/ui/app-link.tsx");
+    assert.match(wrapper, /useState\(false\)/, "intent starts false");
+    assert.match(wrapper, /prefetch=\{linkPrefetch\(prefetch, intent\)\}/);
+    assert.equal((wrapper.match(/<NextLink\b/g) ?? []).length, 1, "one Next.js Link, always through linkPrefetch");
     for (const f of files("src").filter((f) => /\.tsx?$/.test(f))) {
       const code = src(f);
       assert.doesNotMatch(code, /prefetch=\{(true|null|"auto")\}/, f);
