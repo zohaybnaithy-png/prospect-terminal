@@ -53,6 +53,7 @@ async function Trends({ searchParams }: { searchParams: SearchParams }) {
       <LevelFallbackNotice
         fallback={levelFallback(requested, ls.level, data.levelStatus)}
         shown={ls.level}
+        requested={requested}
       />
     </>
   );

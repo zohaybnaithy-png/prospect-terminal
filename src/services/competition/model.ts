@@ -168,6 +168,13 @@ export function levelFallback(
   };
 }
 
+/**
+ * True when `?level=` holds something that is not a level id. Pages then say so with a fixed text;
+ * the value itself is never echoed back (see levelFallback).
+ */
+export const unknownLevelRequested = (requested: string | undefined) =>
+  !!requested && !isLevelId(requested);
+
 /** Levels whose read failed in this request (shown as temporarily unavailable, not "no data"). */
 export const unavailableLevels = (levelStatus: Partial<Record<LevelId, LevelLoadStatus>>) =>
   LEVELS.filter((l) => levelStatus[l.id] === "unavailable").map((l) => l.id);

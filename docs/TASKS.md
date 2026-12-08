@@ -222,10 +222,14 @@ Regimen (owner, 2026-12-07: "finish the website working nicely by the end of 202
   **Dec 29–31** freeze: only fixes; refresh release PR #58 (staging → main) with a fresh promotion check.
 - No new methodology, ingestion, environment, Production or paid-service changes inside this milestone.
 
-### T-701 Error and edge-state sweep — `ready` (risk low)
+### T-701 Error and edge-state sweep — `in-review` (branch `claude/t-701-edge-states`)
 Every route answers bad input honestly instead of a 500 or a blank page: unknown `?level=`, unknown player id,
 unknown org slug, `/compare` with 0/1/5 ids or ids from different levels, `/watchlist?ids=` with junk, empty search.
 The 404 page gets its own `<title>` ("Not found"). A test (or e2e) per case.
+Sweep result (local snapshot build): no 500s; unknown player/org → 404 page; `/compare` and `/watchlist` already
+explain ignored ids. Fixed: an unknown `?level=` on `/`, `/players`, `/trends` and profiles now says so with a fixed
+text (the value is never echoed, as before); a profile asked for a level the player has no games at says which level
+it shows instead; the root 404 has the title "Page not found".
 
 ### T-702 Production post-deploy check (read-only) — `ready` (risk medium)
 `scripts/verify-production.ts` (run with `node --import tsx`, no package.json change): given the Production URL,

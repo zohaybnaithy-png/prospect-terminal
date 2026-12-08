@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { createLevelCache, LevelLoadTimeoutError } from "../src/services/competition/cache";
 import { ColumnarDecodeError, decodeColumnarLines } from "../src/services/afl/columnar";
 import { buildPlayerRows, playerProfile } from "../src/services/afl/read-model";
-import { levelFallback, unavailableLevels } from "../src/services/competition/model";
+import { levelFallback, unavailableLevels, unknownLevelRequested } from "../src/services/competition/model";
 import { processWeakMap } from "../src/lib/process-memo";
 import type { AflSnapshot } from "../src/services/afl/types";
 import type { LevelId } from "../src/services/players/levels";
@@ -488,6 +488,14 @@ test("level fallback: explains a requested level that is not shown, and nothing 
   assert.equal(levelFallback("", "afl", status), null);
   assert.equal(levelFallback("bogus", "afl", status), null, "invalid ids are not echoed back");
   assert.deepEqual(unavailableLevels(status), ["aaa"]);
+});
+
+test("unknown level: detected without echoing the value", () => {
+  assert.equal(unknownLevelRequested("bogus"), true);
+  assert.equal(unknownLevelRequested("<script>"), true);
+  assert.equal(unknownLevelRequested("aaa"), false);
+  assert.equal(unknownLevelRequested(""), false);
+  assert.equal(unknownLevelRequested(undefined), false);
 });
 
 // ---------------------------------------------------------------------------------------------
