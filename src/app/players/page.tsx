@@ -72,6 +72,7 @@ async function Directory({ searchParams }: { searchParams: SearchParams }) {
       <LevelFallbackNotice
         fallback={levelFallback(scope.requestedLevel, level, data.levelStatus)}
         shown={level}
+        requested={scope.requestedLevel}
       />
       <p className="table-note directory-meta">
         {level
