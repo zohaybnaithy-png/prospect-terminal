@@ -43,10 +43,14 @@ const run = (cmd: string, args: string[]) =>
   execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 120_000, maxBuffer: 16 * 1024 * 1024 });
 const vercelApi = <T>(endpoint: string): T => JSON.parse(run("vercel", ["api", endpoint])) as T;
 
-export type ProdDeployment = { id: string; url: string; readyState: string; target: string | null; meta?: Record<string, string> };
+export type ProdDeployment = { id: string; projectId: string; url: string; readyState: string; target: string | null; meta?: Record<string, string> };
 
-/** The deployment must be a READY Production deployment served from its own *.vercel.app host. */
-export function productionTargetProblem(d: Pick<ProdDeployment, "target" | "readyState" | "url">): string | null {
+/**
+ * The deployment must be this project's READY Production deployment served from its own *.vercel.app
+ * host (another project's deployment must never receive this project's bypass secret).
+ */
+export function productionTargetProblem(d: Pick<ProdDeployment, "projectId" | "target" | "readyState" | "url">, projectId: string): string | null {
+  if (d.projectId !== projectId) return "belongs to another Vercel project";
   if (d.target !== "production") return `target is ${d.target ?? "preview"}, not production`;
   if (d.readyState !== "READY") return `state is ${d.readyState}`;
   if (!isPreviewHost(d.url.replace(/^https?:\/\//, ""))) return `unexpected host ${d.url}`;
@@ -84,7 +88,13 @@ function resolveProduction(project: { projectId: string; orgId: string }): ProdD
 }
 
 function bypassSecret(project: { projectId: string; orgId: string }): string {
-  const p = vercelApi<{ protectionBypass?: Record<string, { scope?: string }> }>(`/v9/projects/${project.projectId}?teamId=${project.orgId}`);
+  // This response contains the secret: a parse error could quote it, so failures get a fixed message.
+  let p: { protectionBypass?: Record<string, { scope?: string }> };
+  try {
+    p = JSON.parse(run("vercel", ["api", `/v9/projects/${project.projectId}?teamId=${project.orgId}`]));
+  } catch {
+    throw new Error("could not read the project settings from the Vercel API");
+  }
   const secret = Object.entries(p.protectionBypass ?? {}).find(([, v]) => v.scope === "automation-bypass")?.[0];
   if (!secret) throw new Error("the project has no Protection Bypass for Automation secret (creating one needs the owner)");
   return secret;
@@ -94,7 +104,7 @@ async function main() {
   const started = new Date();
   const project = linkedProject();
   const dep = resolveProduction(project);
-  const problem = productionTargetProblem(dep);
+  const problem = productionTargetProblem(dep, project.projectId);
   if (problem) throw new Error(`refusing: ${dep.id} ${problem}`);
   const host = dep.url.replace(/^https?:\/\//, "");
   const base = `https://${host}`;

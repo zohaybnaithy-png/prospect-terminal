@@ -4,13 +4,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { healthReady, productionTargetProblem, robotsDisallowAll } from "./verify-production";
 
+const P = "prj_this";
 const src = readFileSync(new URL("./verify-production.ts", import.meta.url), "utf8");
 
 test("only a READY Production deployment on its own *.vercel.app host is checked", () => {
-  assert.equal(productionTargetProblem({ target: "production", readyState: "READY", url: "prospect-terminal-abc.vercel.app" }), null);
-  assert.match(productionTargetProblem({ target: null, readyState: "READY", url: "x.vercel.app" })!, /not production/);
-  assert.match(productionTargetProblem({ target: "production", readyState: "BUILDING", url: "x.vercel.app" })!, /BUILDING/);
-  assert.match(productionTargetProblem({ target: "production", readyState: "READY", url: "prospect.example.com" })!, /unexpected host/);
+  assert.equal(productionTargetProblem({ projectId: P, target: "production", readyState: "READY", url: "prospect-terminal-abc.vercel.app" }, P), null);
+  assert.match(productionTargetProblem({ projectId: P, target: null, readyState: "READY", url: "x.vercel.app" }, P)!, /not production/);
+  assert.match(productionTargetProblem({ projectId: P, target: "production", readyState: "BUILDING", url: "x.vercel.app" }, P)!, /BUILDING/);
+  assert.match(productionTargetProblem({ projectId: P, target: "production", readyState: "READY", url: "prospect.example.com" }, P)!, /unexpected host/);
+  // Another project's READY Production deployment on *.vercel.app must not receive this project's secret.
+  assert.match(productionTargetProblem({ projectId: "prj_other", target: "production", readyState: "READY", url: "other-app.vercel.app" }, P)!, /another Vercel project/);
 });
 
 test("health and robots parsing", () => {
@@ -29,6 +32,9 @@ test("read-only: GET only, no Vercel mutations, bypass header only through the h
   assert.equal(bypassUses, 1, "one place sends the header");
   assert.match(src, /if \(!mayReceiveBypass\(url, host\)\) throw/);
   assert.match(src, /redirect: "manual"/);
-  assert.doesNotMatch(src, /log\([^)]*secret/);
-  assert.doesNotMatch(src, /JSON\.stringify\([^)]*secret/);
+  for (const line of src.split("\n").filter((l) => /\blog\(|stdout\.write|stderr\.write/.test(l))) assert.doesNotMatch(line, /secret\b(?!")/, line);
+  // The response holding the secret is parsed with a fixed error message (a parse error could quote it).
+  assert.match(src, /throw new Error\("could not read the project settings from the Vercel API"\)/);
+  for (const f of ["verify-production.ts", "verify-preview.ts"])
+    assert.match(readFileSync(new URL(`./${f}`, import.meta.url), "utf8"), /projectId !== project\.projectId|productionTargetProblem\(dep, project\.projectId\)/, f);
 });

@@ -91,7 +91,7 @@ async function prHeadSha(pr: string): Promise<{ sha: string; branch: string }> {
   }
 }
 
-type Deployment = { id: string; url: string; readyState: string; target: string | null; meta?: Record<string, string>; createdAt: number };
+type Deployment = { id: string; projectId: string; url: string; readyState: string; target: string | null; meta?: Record<string, string>; createdAt: number };
 
 async function resolveDeployment(project: { projectId: string; orgId: string }): Promise<Deployment> {
   const q = `teamId=${project.orgId}`;
@@ -120,7 +120,13 @@ async function resolveDeployment(project: { projectId: string; orgId: string }):
 }
 
 function bypassSecret(project: { projectId: string; orgId: string }): string {
-  const p = vercelApi<{ protectionBypass?: Record<string, { scope?: string }> }>(`/v9/projects/${project.projectId}?teamId=${project.orgId}`);
+  // This response contains the secret: a parse error could quote it, so failures get a fixed message.
+  let p: { protectionBypass?: Record<string, { scope?: string }> };
+  try {
+    p = JSON.parse(run("vercel", ["api", `/v9/projects/${project.projectId}?teamId=${project.orgId}`]));
+  } catch {
+    throw new Error("could not read the project settings from the Vercel API");
+  }
   const secret = Object.entries(p.protectionBypass ?? {}).find(([, v]) => v.scope === "automation-bypass")?.[0];
   if (!secret)
     throw new Error("the project has no Protection Bypass for Automation secret. Creating one is a human-approved step (docs/AUTONOMOUS-WORKFLOW.md)");
@@ -137,6 +143,8 @@ async function main() {
 
   // Hard stops: only READY Preview deployments on *.vercel.app are ever exercised.
   if (dep.target === "production") throw new Error("refusing to verify a Production deployment");
+  // Another project's deployment must never receive this project's bypass secret (e.g. a wrong --deployment).
+  if (dep.projectId !== project.projectId) throw new Error(`refusing: ${dep.id} belongs to another Vercel project`);
   if (!isPreviewHost(host)) throw new Error(`unexpected deployment host ${host}`);
   check("deployment is a Preview", dep.target !== "production", `target ${dep.target ?? "preview"}`);
   check("deployment ready", dep.readyState === "READY", dep.readyState);
