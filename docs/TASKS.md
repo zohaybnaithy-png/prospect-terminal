@@ -230,7 +230,7 @@ finds the page ready. Evidence: navigation e2e 21/21 (passing over = none; rest 
 it = no request; cached revisits, history and the pending hint unchanged), unit 66/66 for the guard tests, lint,
 typecheck, build. Remaining slowness = cold starts (an idle private site scales to zero); options in PROJECT_STATUS.
 
-### T-701 Error and edge-state sweep — `in-review` (branch `claude/t-701-edge-states`)
+### T-701 Error and edge-state sweep — `done` (PR #60, merged 2026-12-08)
 Every route answers bad input honestly instead of a 500 or a blank page: unknown `?level=`, unknown player id,
 unknown org slug, `/compare` with 0/1/5 ids or ids from different levels, `/watchlist?ids=` with junk, empty search.
 The 404 page gets its own `<title>` ("Not found"). A test (or e2e) per case.
@@ -239,7 +239,7 @@ explain ignored ids. Fixed: an unknown `?level=` on `/`, `/players`, `/trends` a
 text (the value is never echoed, as before); a profile asked for a level the player has no games at says which level
 it shows instead; the root 404 has the title "Page not found".
 
-### T-702 Production post-deploy check (read-only) — `in-review` (branch `claude/t-702-verify-production`; owner merges: bypass-header handling)
+### T-702 Production post-deploy check (read-only) — `in-review` (PR #64, branch `claude/t-702-verify-production`; owner merges: bypass-header handling)
 `scripts/verify-production.ts` (run with `node --import tsx`, no package.json change): given the Production URL,
 checks `/health` ready, one directory page per level, one profile, Deployment Protection on (anonymous request
 refused), `x-robots-tag`/robots indexing off; sends the bypass header only to the given `*.vercel.app` host, never
@@ -282,9 +282,15 @@ counting stats (HR, SB, IP) need no minimum and skip zeros; ties share a rank. H
 leaders →" on the home Recent Leaders card, CDN-cached like the directory (`CDN_CACHED_ROUTES`). Tests:
 `scripts/leaders.test.ts`.
 
-### T-706 Final QA pass — `ready` after T-701..T-705 (risk low)
+### T-706 Final QA pass — `in-review` (branch `claude/t-706-final-qa`; run 2026-12-08, report `docs/reports/final-qa-2026-12.md`)
 qa-engineer run on the staging Preview: every route at desktop and mobile widths, keyboard navigation, a11y scan,
 console/network errors, timings vs the T-102 baseline. Fix what it finds in small PRs.
+Result: no defects. axe (WCAG 2.0–2.2 A/AA) 0 violations on 19 routes × desktop/mobile × as-loaded/expanded;
+22 routes × 2 widths: correct status (404 for unknown player/org/path), one `h1`, a page title, no horizontal
+overflow, no console or failed requests; keyboard order skip link → logo → search → nav with visible focus.
+Staging `e048c56` verify:preview 33/33 with timings at or under the T-102 baseline. `a11y:scan` now also covers
+`/leaders`, `/orgs`, `/compare` and one organization page. (Started while T-702 #64 waits on the owner: it adds
+an ops script only, no page change.)
 
 ### T-707 Release refresh — `ready` after T-706 (risk low)
 Re-run `scripts/promotion-check.ts` on the final staging commit; update release PR #58's body with the report and
