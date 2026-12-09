@@ -34,3 +34,4 @@ build guard, configuration) and prints the owner-only items below. Exit 0 = noth
 - [ ] Vercel plan matches intended use (Hobby is non-commercial).
 - [ ] Privacy notice and log retention in place (PRODUCTION-READINESS.md M6) if public.
 - [ ] After deploy: `/health` ready, key pages per level, Deployment Protection / public access as intended, rollback target noted (previous production deployment id).
+  Run `node --import tsx scripts/verify-production.ts` (read-only; exit 0 = all 12 checks pass) and paste its `deployment.id` and `passed` into the release notes.
