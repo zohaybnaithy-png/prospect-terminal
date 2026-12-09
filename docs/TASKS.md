@@ -278,7 +278,7 @@ counting stats (HR, SB, IP) need no minimum and skip zeros; ties share a rank. H
 leaders →" on the home Recent Leaders card, CDN-cached like the directory (`CDN_CACHED_ROUTES`). Tests:
 `scripts/leaders.test.ts`.
 
-### T-706 Final QA pass — `in-review` (branch `claude/t-706-final-qa`; run 2026-12-08, report `docs/reports/final-qa-2026-12.md`)
+### T-706 Final QA pass — `done` (PR #65, guarded merge 2026-12-08, staging `11f1b73` verified 33/33; report `docs/reports/final-qa-2026-12.md`)
 qa-engineer run on the staging Preview: every route at desktop and mobile widths, keyboard navigation, a11y scan,
 console/network errors, timings vs the T-102 baseline. Fix what it finds in small PRs.
 Result: no defects. axe (WCAG 2.0–2.2 A/AA) 0 violations on 19 routes × desktop/mobile × as-loaded/expanded;
@@ -292,6 +292,11 @@ an ops script only, no page change.)
 Re-run `scripts/promotion-check.ts` on the final staging commit; update release PR #58's body with the report and
 the list of user-visible changes since `main`. The owner sets Production env vars and merges; the agent then runs
 T-702's check against Production and records the result in PROJECT_STATUS.md.
+Progress 2026-12-09 (nightly): #58 is merged, so the refresh needs a new staging → main release PR, which only the
+owner opens (agents open PRs against `staging` only). Promotion check on staging `11f1b73`: verify:preview 33/33
+(`dpl_EmwP6v3QBYARpL5fcD1f6gjPe51d`, snapshot `eafb38a0abe8`); its one ⛔ was "main has commits that staging
+lacks" — only the #58 merge commit `906799a` (no file changes). Branch `claude/t-707-release-sync` merges `main`
+back into `staging` (tree unchanged) so the check can pass; after each release merge, repeat this back-merge.
 
 ## Milestone 5–6 — Data breadth and launch (owner-gated)
 
