@@ -1,8 +1,9 @@
 # Project status
 
-Last updated: 2026-12-09. Read this first, then docs/TASKS.md.
+Last updated: 2026-12-10. Read this first, then docs/TASKS.md.
 
 ## Current state
+- 2026-12-10 (nightly): owner merged #64 (T-702 Production check). T-707 promotion check on staging `bd9e08b`: ready-for-owner, no ⛔ (verify:preview 33/33, `dpl_69pLi8T3msqFByy53rcCc9Eig6Ns`, snapshot `eafb38a0abe8`; 19 commits to promote). Next: the owner opens the staging → main release PR; then the agent runs the T-702 check on the new Production.
 - 2026-12-09 (nightly): T-707 prep — promotion check on staging `11f1b73` verified 33/33; blocked only by the #58 merge commit on `main` (no file changes), reconciled by a back-merge PR (`claude/t-707-release-sync`). Then the owner opens the staging → main release PR. T-702 (#64) still awaits the owner.
 - 2026-12-08 (nightly): T-706 final QA pass found no defects (axe 0 violations on 19 routes at both widths; 22 routes × 2 widths clean for status, titles, overflow, console, keyboard focus); staging `e048c56` verified 33/33, timings at or under the T-102 baseline (`docs/reports/final-qa-2026-12.md`). T-702 (#64) awaits the owner; next T-707.
 - 2026-12-08: owner merged #63 (T-705 season leaders). T-702 read-only Production check in review; first run against Production `dpl_AAdYqbkyNtk7oAwszCqTTQuuKJkB`: 12/12.
