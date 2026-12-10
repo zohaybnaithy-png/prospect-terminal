@@ -239,7 +239,7 @@ explain ignored ids. Fixed: an unknown `?level=` on `/`, `/players`, `/trends` a
 text (the value is never echoed, as before); a profile asked for a level the player has no games at says which level
 it shows instead; the root 404 has the title "Page not found".
 
-### T-702 Production post-deploy check (read-only) — `in-review` (PR #64, branch `claude/t-702-verify-production`; owner merges: bypass-header handling)
+### T-702 Production post-deploy check (read-only) — `done` (PR #64, merged by the owner 2026-12-09)
 `scripts/verify-production.ts` (run with `node --import tsx`, no package.json change): given the Production URL,
 checks `/health` ready, one directory page per level, one profile, Deployment Protection on (anonymous request
 refused), `x-robots-tag`/robots indexing off; sends the bypass header only to the given `*.vercel.app` host, never
@@ -301,6 +301,11 @@ owner opens (agents open PRs against `staging` only). Promotion check on staging
 (`dpl_EmwP6v3QBYARpL5fcD1f6gjPe51d`, snapshot `eafb38a0abe8`); its one ⛔ was "main has commits that staging
 lacks" — only the #58 merge commit `906799a` (no file changes). Branch `claude/t-707-release-sync` merges `main`
 back into `staging` (tree unchanged) so the check can pass; after each release merge, repeat this back-merge.
+Progress 2026-12-10 (nightly): #66 (back-merge) and #64 (T-702) are merged. Promotion check on staging `bd9e08b`:
+verdict **ready-for-owner**, no ⛔ items — verify:preview 33/33 (`dpl_69pLi8T3msqFByy53rcCc9Eig6Ns`, snapshot
+`eafb38a0abe8`), no merge halt, `main` `906799a` is an ancestor (19 commits to promote). Left: 👤 items only — the
+owner opens and merges the staging → main release PR (Production env vars, protection, plan as listed by the check);
+afterwards the agent runs `node --import tsx scripts/verify-production.ts` and records the result here.
 
 ## Milestone 5–6 — Data breadth and launch (owner-gated)
 
