@@ -314,6 +314,8 @@ one MLB organization (7 name two — trades — and 12 have none). The AFL loade
 exactly those players (`src/services/afl/affiliate-org.ts`); the read model uses it only when the AFL roster names no
 organization (`organizationSource: "milb-affiliate"`), and the profile link says where it came from. Statistics are
 untouched (no cross-level blending). Acceptance: unit tests; Preview profile of an affected player names the org.
+Verified 2026-12-11 on PR #69's Preview `dpl_C9YkyYKjiP1rEp8LvEHVe7jRyiHF` (33/33, snapshot `f3c0f491…`): an affected AFL
+profile names its MLB organization with the affiliate-roster note. Merge after release PR #68 so the release contents stay fixed.
 
 ## Milestone 5–6 — Data breadth and launch (owner-gated)
 
