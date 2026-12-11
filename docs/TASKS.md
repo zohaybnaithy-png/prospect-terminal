@@ -292,7 +292,7 @@ Staging `e048c56` verify:preview 33/33 with timings at or under the T-102 baseli
 `/leaders`, `/orgs`, `/compare` and one organization page. (Started while T-702 #64 waits on the owner: it adds
 an ops script only, no page change.)
 
-### T-707 Release refresh — `ready` after T-706 (risk low)
+### T-707 Release refresh — `in-review` (release PR #68 staging `a85cb17` → main opened 2026-12-11, promotion check ready-for-owner, owner merges)
 Re-run `scripts/promotion-check.ts` on the final staging commit; update release PR #58's body with the report and
 the list of user-visible changes since `main`. The owner sets Production env vars and merges; the agent then runs
 T-702's check against Production and records the result in PROJECT_STATUS.md.
@@ -306,6 +306,14 @@ verdict **ready-for-owner**, no ⛔ items — verify:preview 33/33 (`dpl_69pLi8T
 `eafb38a0abe8`), no merge halt, `main` `906799a` is an ancestor (19 commits to promote). Left: 👤 items only — the
 owner opens and merges the staging → main release PR (Production env vars, protection, plan as listed by the check);
 afterwards the agent runs `node --import tsx scripts/verify-production.ts` and records the result here.
+
+### T-709 AFL organizations from MiLB affiliate rosters — `in-review` (branch `claude/afl-affiliate-org`)
+Measured 2026-12-11 on snapshot `eafb38a0abe8`: 215 of 256 AFL players show "Organization unresolved" because the
+AFL roster source leaves the organization empty. 196 of them have same-season MiLB roster observations that all name
+one MLB organization (7 name two — trades — and 12 have none). The AFL loader now adds `affiliateOrganizationId` for
+exactly those players (`src/services/afl/affiliate-org.ts`); the read model uses it only when the AFL roster names no
+organization (`organizationSource: "milb-affiliate"`), and the profile link says where it came from. Statistics are
+untouched (no cross-level blending). Acceptance: unit tests; Preview profile of an affected player names the org.
 
 ## Milestone 5–6 — Data breadth and launch (owner-gated)
 

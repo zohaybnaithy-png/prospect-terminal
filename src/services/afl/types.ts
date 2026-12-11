@@ -24,6 +24,11 @@ export interface AflPlayer {
   birthDate: string | null;
   height: string | null;
   weight: number | null;
+  /**
+   * AFL snapshots only: the MLB organization named by every one of the player's same-season MiLB
+   * affiliate roster observations (affiliate-org.ts). Absent when unknown or ambiguous.
+   */
+  affiliateOrganizationId?: string;
 }
 export type AflGameStatus =
   | "scheduled"
