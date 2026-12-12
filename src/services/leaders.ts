@@ -73,6 +73,7 @@ export interface LeaderEntry {
   name: string;
   team: AflPlayerRow["team"];
   organization: AflPlayerRow["organization"];
+  organizationSource: AflPlayerRow["organizationSource"];
   value: string;
   /** Sample shown next to the value: "412 PA" or "98.1 IP". */
   sample: string;
@@ -142,6 +143,7 @@ function board<A>(
       name: x.r.name,
       team: x.r.team,
       organization: x.r.organization,
+      organizationSource: x.r.organizationSource,
       value: def.format(x.v),
       sample:
         role === "hitter"
