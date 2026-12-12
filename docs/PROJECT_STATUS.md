@@ -3,6 +3,7 @@
 Last updated: 2026-12-12. Read this first, then docs/TASKS.md.
 
 ## Current state
+- 2026-12-12: owner merged #72 (D-035 gate exceptions), #70 and #71. Guarded merges (no owner click): #74 org-page wording, #75 leaders Org column (T-710), #76 compare name search (T-711). #73 (T-604 licence-readiness notices, /legal) conflict resolved, CI green, Preview 33/33: owner merges (crawl policy).
 - 2026-12-12: owner started MLB data-licensing outreach (T-601): research and plan in docs/LICENSING-OUTREACH.md (MLBAM is the rights holder for MiLB and AFL data too; routes: written MLBAM permission or a Sportradar licence). T-604 licence-readiness site changes in review.
 - 2026-12-12: Production `dpl_8QHdD2BfnrjH3dEYfivHYBiq5vwr` (main `b15f9f5`, release #68) checked with scripts/verify-production.ts: 12/12 (protection on before and after, health ready after one cold-start 503, all five levels, profile, noindex, robots). Rollback target: previous Production `dpl_AAdYqbkyNtk7oAwszCqTTQuuKJkB` (`906799a`).
 - 2026-12-12: owner merged release #68 (→ main `b15f9f5`) and #69 (T-709). Back-merge #70 refused by the gate (empty diff); owner approved D-035 (gate merges main back-merges and cdn-cache route-list additions) → PR on `claude/gate-routine-exceptions`, owner merges (gate code). #71 (verify-preview short sha) owner merges.
