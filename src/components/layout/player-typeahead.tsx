@@ -40,7 +40,28 @@ function scopeLevels(): LevelId[] {
   return isLevelId(level) ? [level] : LEVEL_IDS;
 }
 
-export function PlayerTypeahead() {
+export interface PlayerTypeaheadProps {
+  /** Form field name of the input (the no-JavaScript fallback). Default `q`. */
+  name?: string;
+  id?: string;
+  placeholder?: string;
+  ariaLabel?: string;
+  /** Fixed level scope; default: the page URL's `?level=`, or every level. */
+  levels?: readonly LevelId[];
+  /** Called with the picked suggestion instead of opening the player's profile. */
+  onPick?: (s: Suggestion) => void;
+  maxLength?: number;
+}
+
+export function PlayerTypeahead({
+  name = "q",
+  id: inputId,
+  placeholder = "Search players, teams, orgs",
+  ariaLabel = "Search players, teams or organizations",
+  levels: fixedLevels,
+  onPick,
+  maxLength = QUERY_MAX_LENGTH,
+}: PlayerTypeaheadProps = {}) {
   const router = useRouter();
   const id = useId();
   const listId = `${id}-list`;
@@ -55,7 +76,7 @@ export function PlayerTypeahead() {
   const expanded = open && suggestions.length > 0;
 
   const ensureLoaded = () => {
-    const levels = scopeLevels();
+    const levels = fixedLevels ? [...fixedLevels] : scopeLevels();
     const key = levels.join(",");
     if (scope.current === key) return;
     scope.current = key;
@@ -76,7 +97,8 @@ export function PlayerTypeahead() {
   const pick = (s: Suggestion) => {
     close();
     setValue(s.name);
-    router.push(suggestionHref(s));
+    if (onPick) onPick(s);
+    else router.push(suggestionHref(s));
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -111,17 +133,18 @@ export function PlayerTypeahead() {
   return (
     <span className="typeahead">
       <input
-        name="q"
+        name={name}
+        id={inputId}
         role="combobox"
-        aria-label="Search players, teams or organizations"
+        aria-label={ariaLabel}
         aria-autocomplete="list"
         aria-expanded={expanded}
         aria-controls={listId}
         aria-activedescendant={expanded && active >= 0 ? optionId(active) : undefined}
         autoComplete="off"
         spellCheck={false}
-        maxLength={QUERY_MAX_LENGTH}
-        placeholder="Search players, teams, orgs"
+        maxLength={maxLength}
+        placeholder={placeholder}
         value={value}
         onFocus={() => {
           ensureLoaded();
