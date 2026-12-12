@@ -25,6 +25,7 @@ import {
   LEVEL_LABELS,
   classifyRuntimeLogs,
   formatTimingTable,
+  fullCommitSha,
   createHealthEvaluator,
   DEFAULT_HEALTH_POLICY,
   isBenignConsoleError,
@@ -93,11 +94,21 @@ async function prHeadSha(pr: string): Promise<{ sha: string; branch: string }> {
 
 type Deployment = { id: string; projectId: string; url: string; readyState: string; target: string | null; meta?: Record<string, string>; createdAt: number };
 
+/** Expands a short sha with local git (null when it is not an unambiguous commit here). */
+function gitFullSha(short: string): string | null {
+  try {
+    return run("git", ["rev-parse", "--verify", "--quiet", `${short}^{commit}`], 10_000);
+  } catch {
+    return null;
+  }
+}
+
 async function resolveDeployment(project: { projectId: string; orgId: string }): Promise<Deployment> {
   const q = `teamId=${project.orgId}`;
   const explicit = arg("deployment");
   if (explicit) return vercelApi<Deployment>(`/v13/deployments/${encodeURIComponent(explicit)}?${q}`);
-  let sha = arg("sha");
+  const shaArg = arg("sha");
+  let sha = shaArg ? fullCommitSha(shaArg, gitFullSha) : undefined;
   const pr = arg("pr");
   if (!sha && pr) sha = (await prHeadSha(pr)).sha;
   if (!sha) throw new Error("pass --pr <n>, --sha <commit> or --deployment <dpl_id>");

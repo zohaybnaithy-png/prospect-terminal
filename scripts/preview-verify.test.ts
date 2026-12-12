@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
+  fullCommitSha,
   classifyHealth,
   classifyRuntimeLogs,
   createHealthEvaluator,
@@ -211,4 +212,18 @@ describe("response timing summary (T-102)", () => {
     assert.match(lines[3], /MISS/);
     assert.ok(lines.every((l) => l.length === lines[0].length), "columns align");
   });
+});
+
+test("--sha: full shas pass, short ones are expanded by git, anything else is refused", () => {
+  const full = "0123456789abcdef0123456789abcdef01234567";
+  const never = () => {
+    throw new Error("not called");
+  };
+  assert.equal(fullCommitSha(full, never), full);
+  assert.equal(fullCommitSha(full.toUpperCase(), never), full);
+  assert.equal(fullCommitSha("0123456", () => `${full}\n`), full);
+  assert.throws(() => fullCommitSha("0123456", () => null), /not a commit in this checkout/);
+  assert.throws(() => fullCommitSha("0123456", () => "f".repeat(40)), /not a commit/, "expansion must extend the prefix");
+  assert.throws(() => fullCommitSha("abc", never), /hex commit sha/, "too short");
+  assert.throws(() => fullCommitSha("01234&x=1", never), /hex commit sha/, "never reaches the API query");
 });

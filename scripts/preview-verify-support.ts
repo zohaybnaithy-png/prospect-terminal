@@ -14,6 +14,21 @@
 
 export const BYPASS_HEADER = "x-vercel-protection-bypass";
 
+/**
+ * The full commit sha for `--sha`. Vercel's deployment lookup matches only full 40-character
+ * shas, so a short one used to wait until `--wait-minutes` ran out. A short hex sha is expanded
+ * with `expand` (local git); anything else is refused (the value goes into an API query string).
+ */
+export function fullCommitSha(sha: string, expand: (short: string) => string | null): string {
+  const s = sha.trim().toLowerCase();
+  if (/^[0-9a-f]{40}$/.test(s)) return s;
+  if (!/^[0-9a-f]{4,39}$/.test(s)) throw new Error(`--sha must be a hex commit sha (got ${JSON.stringify(sha.slice(0, 50))})`);
+  const full = expand(s)?.trim().toLowerCase() ?? null;
+  if (!full || !/^[0-9a-f]{40}$/.test(full) || !full.startsWith(s))
+    throw new Error(`--sha ${s} is not a commit in this checkout (git fetch, or pass the full 40-character sha)`);
+  return full;
+}
+
 /** Hosts a Preview may be served from. Anything else never receives the bypass header. */
 export function isPreviewHost(host: string): boolean {
   return /^[a-z0-9-]+\.vercel\.app$/i.test(host);
