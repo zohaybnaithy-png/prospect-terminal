@@ -2705,6 +2705,19 @@ ul.compare-notices {
   font-size: 11px;
   font-weight: 600;
 }
+/* The compare page's add-a-player search: the suggestion list drops below its own input. */
+.compare-add .typeahead {
+  position: relative;
+  flex: 0 1 440px;
+}
+.compare-add .typeahead input {
+  flex: 1;
+  min-width: 0;
+}
+.compare-add .typeahead-list {
+  left: 0;
+  right: 0;
+}
 .profile-actions {
   display: flex;
   align-items: center;
