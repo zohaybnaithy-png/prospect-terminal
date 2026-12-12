@@ -129,6 +129,15 @@ grep " gh_${V}_macOS_arm64.zip$" "gh_${V}_checksums.txt" | shasum -a 256 -c - &&
   rules, deployment/headers config, traffic/health, schema/migrations, ingestion writers, the gates, lockfile, env files).
 - `blocked` (exit 1): anything else, including gate errors (fails closed).
 
+Routine exceptions (owner-approved 2026-12-12, D-035), both decided by the gate from git, never from the PR:
+
+- **Back-merge of `main`:** a PR whose verified sha has `origin/main` as an ancestor (and `origin/staging` does not),
+  with an empty diff from staging and GitHub reporting 0 changed files, is not blocked for its empty path list. All
+  other conditions, the Preview verification included, still apply.
+- **New cached page routes:** `src/lib/cdn-cache.ts` is not counted as sensitive when the only change is new page
+  routes appended to `CDN_CACHED_ROUTES` (lower-case segments and `:params`; no wildcard, regex or query; nothing
+  removed or edited; every other line identical: `cdnRouteListOnly`). Any other edit of that file still needs a human.
+
 ### 6a. Guarded merge (`npm run merge:staging`, T-105)
 
 `scripts/staging-merge.ts` (decision logic in `scripts/staging-merge-support.ts`, tests in
