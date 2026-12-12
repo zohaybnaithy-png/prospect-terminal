@@ -350,8 +350,8 @@ Never merges, deploys or reads environment variables. Recognizes D-033 (private 
 ## Known bugs / debt (tracked here, fix through tasks above)
 
 - Momentum golden test macOS-only failure (CI/Linux canonical, documented: T-305).
-- `verify:preview --sha <short sha>` waits until `--wait-minutes` runs out (deployment lookup matches the full sha only);
-  pass the full 40-character sha. `merge:staging` already does. Fix: resolve or refuse short shas (trusted file: owner merges).
+- ~~`verify:preview --sha <short sha>` waited until `--wait-minutes` ran out~~ — fixed on `claude/verify-short-sha`: short
+  hex shas are expanded with local git, anything else is refused (`fullCommitSha`, tested). Owner merges (trusted file).
 - `scripts/site-data.test.ts` "watchdog: a connection that keeps trickling…" is timing-sensitive: failed once in a loaded local full `npm test` run (2026-11-25), passed 3/3 alone. Watch in CI; harden its timing margins if it recurs (never loosen what it asserts).
 - Snapshot loaders have no ORDER BY. Resolved at export (branch `claude/snapshot-row-order`): rows are written in one
   canonical order, so the same data always gives the same files and snapshot id; a test shows that no view model,
