@@ -24,6 +24,7 @@ import {
 } from "@/domain/levels";
 import type { AflSnapshot } from "./types";
 import { decodeColumnarLines } from "./columnar";
+import { soleAffiliateOrganizations } from "./affiliate-org";
 import { timePhase } from "@/db/instrument";
 
 type Database = NodePgDatabase<typeof core>;
@@ -86,11 +87,12 @@ export async function loadAflSnapshot(
           .where(eq(core.seasons.id, seasonId)),
       ]);
       if (!league || !seasonRow) return null;
-      return loadSeason(tx, league, seasonRow, {
+      const snapshot = await loadSeason(tx, league, seasonRow, {
         kind: "afl",
         leagueIds: [league.id],
         restrictRosterTeams: false,
       });
+      return withAffiliateOrganizations(tx, snapshot, seasonRow.year);
     },
     { accessMode: "read only", isolationLevel: "repeatable read" },
   );
@@ -364,6 +366,67 @@ async function loadSeason(
     batting,
     pitching,
     lastIngestedAt: lastRun?.completedAt ? iso(lastRun.completedAt) : null,
+  };
+}
+
+/**
+ * Adds `affiliateOrganizationId` to AFL players whose same-year MiLB roster observations all name
+ * one MLB organization (affiliate-org.ts), plus those organizations. Same transaction, up to three
+ * statements; a year without MiLB data leaves the snapshot unchanged.
+ */
+async function withAffiliateOrganizations(
+  tx: ReadTx,
+  snapshot: AflSnapshot,
+  year: number,
+): Promise<AflSnapshot> {
+  if (!snapshot.players.length) return snapshot;
+  const si = meta.sourceIdentities;
+  const [milbSeason] = await tx
+    .select({ id: si.internalId })
+    .from(si)
+    .where(
+      and(
+        eq(si.provider, MLB_SOURCE_ID),
+        eq(si.entityKind, "season"),
+        eq(si.externalId, milbSeasonExternalId(year)),
+      ),
+    );
+  if (!milbSeason) return snapshot;
+  const r = meta.sourceRosterObservations;
+  const observations = await tx
+    .selectDistinct({ playerId: r.playerId, organizationId: r.organizationId })
+    .from(r)
+    .where(
+      and(
+        eq(r.provider, MLB_SOURCE_ID),
+        eq(r.seasonId, milbSeason.id),
+        isNotNull(r.organizationId),
+        inArray(r.playerId, snapshot.players.map((p) => p.id)),
+      ),
+    );
+  const affiliate = soleAffiliateOrganizations(
+    observations.map((o) => ({ playerId: o.playerId, organizationId: o.organizationId! })),
+  );
+  if (!affiliate.size) return snapshot;
+  const known = new Set(snapshot.organizations.map((o) => o.id));
+  const missing = [...new Set(affiliate.values())].filter((id) => !known.has(id));
+  const added = missing.length
+    ? await tx
+        .select({
+          id: core.organizations.id,
+          name: core.organizations.name,
+          abbreviation: core.organizations.abbreviation,
+        })
+        .from(core.organizations)
+        .where(inArray(core.organizations.id, missing))
+    : [];
+  return {
+    ...snapshot,
+    organizations: [...snapshot.organizations, ...added],
+    players: snapshot.players.map((p) => {
+      const org = affiliate.get(p.id);
+      return org ? { ...p, affiliateOrganizationId: org } : p;
+    }),
   };
 }
 

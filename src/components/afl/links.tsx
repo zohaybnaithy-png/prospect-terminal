@@ -28,13 +28,20 @@ export const AflTeamLink = ({
 export const AflOrganizationLink = ({
   organization,
   full = false,
+  fromAffiliates = false,
 }: {
   organization: AflOrganization;
   full?: boolean;
+  /** The organization comes from the player's MiLB affiliate rosters, not this level's roster. */
+  fromAffiliates?: boolean;
 }) => (
   <Link
     href={orgHref(organization)}
-    title={`${organization.name} — players at every level, by affiliate`}
+    title={
+      fromAffiliates
+        ? `${organization.name} — from this season's MiLB affiliate rosters (the Fall League roster lists no organization)`
+        : `${organization.name} — players at every level, by affiliate`
+    }
   >
     {full ? organization.name : organization.abbreviation}
   </Link>

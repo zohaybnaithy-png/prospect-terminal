@@ -141,7 +141,7 @@ export function AflPlayerProfileView({
             <strong>{row.position}</strong>
             {row.team && <AflTeamLink team={row.team} full level={level} />}
             {row.organization ? (
-              <AflOrganizationLink organization={row.organization} full />
+              <AflOrganizationLink organization={row.organization} full fromAffiliates={row.organizationSource === "milb-affiliate"} />
             ) : (
               <span title="No MLB parent organization in the source roster observation">
                 Organization unresolved

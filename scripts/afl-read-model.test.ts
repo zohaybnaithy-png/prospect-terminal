@@ -14,6 +14,7 @@ import {
   formatRate,
   inningsFromOuts,
 } from "../src/services/afl/read-model";
+import { soleAffiliateOrganizations } from "../src/services/afl/affiliate-org";
 import { aggregateBatting } from "../src/statistics/aggregate";
 import type {
   AflBattingLine,
@@ -237,6 +238,44 @@ test("team and organization come from the latest roster observation, with a box-
   const twoWay = rows.find((r) => r.id === TWO_WAY)!;
   assert.ok(twoWay.batting && twoWay.pitching);
   assert.equal(twoWay.position, "P / DH");
+});
+
+test("affiliate organization: only when every MiLB observation names the same one", () => {
+  const map = soleAffiliateOrganizations([
+    { playerId: "a", organizationId: "o1" },
+    { playerId: "a", organizationId: "o1" },
+    { playerId: "b", organizationId: "o1" },
+    { playerId: "b", organizationId: "o2" },
+    { playerId: "c", organizationId: "o2" },
+  ]);
+  assert.deepEqual([...map.entries()].sort(), [["a", "o1"], ["c", "o2"]]);
+  assert.equal(map.has("b"), false, "a player seen in two organizations stays unresolved");
+});
+
+test("roster organization wins; the MiLB affiliate organization fills only an unresolved one", () => {
+  const OTHER = u(22);
+  const s = snapshot();
+  s.organizations.push({ id: OTHER, name: "Other Parent Club", abbreviation: "OPC" });
+  s.players = s.players.map((p) =>
+    p.id === HITTER || p.id === PITCHER || p.id === NO_ROSTER ? { ...p, affiliateOrganizationId: OTHER } : p,
+  );
+  const rows = buildPlayerRows(s);
+  const hitter = rows.find((r) => r.id === HITTER)!;
+  assert.equal(hitter.organization?.id, ORG, "the roster observation's organization is kept");
+  assert.equal(hitter.organizationSource, "roster");
+  const pitcher = rows.find((r) => r.id === PITCHER)!;
+  assert.equal(pitcher.organization?.id, OTHER);
+  assert.equal(pitcher.organizationSource, "milb-affiliate");
+  assert.equal(pitcher.teamSource, "roster", "the team still comes from the AFL roster");
+  const unlisted = rows.find((r) => r.id === NO_ROSTER)!;
+  assert.equal(unlisted.organization?.id, OTHER);
+  assert.equal(unlisted.teamSource, "game-lines");
+  assert.equal(playerProfile(s, PITCHER)!.row.organizationSource, "milb-affiliate");
+  assert.equal(
+    buildPlayerRows(snapshot()).find((r) => r.id === PITCHER)!.organizationSource,
+    undefined,
+    "no affiliate organization: still unresolved",
+  );
 });
 
 test("directory filters by name, team, and organization", () => {
