@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getCompetitionData } from "@/services/competition";
 import { playerLevels, profileLevel } from "@/services/competition/model";
 import { playerProfile } from "@/services/afl/read-model";
-import { levelById } from "@/services/players/levels";
+import { isLevelId, levelById, type LevelId } from "@/services/players/levels";
 import { playerAnalyticsView } from "@/analytics/views";
 import { AflDataNotice } from "@/components/afl/data-notice";
 import { AflPlayerProfileView } from "@/components/player/afl-profile";
@@ -73,14 +73,17 @@ export default async function PlayerPage({
   switch (r.kind) {
     case "ok":
       return (
-        <AflPlayerProfileView
-          profile={r.profile}
-          snapshot={r.snapshot}
-          level={r.level}
-          presence={r.presence}
-          analytics={playerAnalyticsView(r.snapshot, id)}
-          compareIds={compareIds}
-        />
+        <>
+          <ProfileLevelNotice requested={await levelParam(searchParams)} shown={r.level} name={r.profile.player.name} />
+          <AflPlayerProfileView
+            profile={r.profile}
+            snapshot={r.snapshot}
+            level={r.level}
+            presence={r.presence}
+            analytics={playerAnalyticsView(r.snapshot, id)}
+            compareIds={compareIds}
+          />
+        </>
       );
     case "unavailable":
       return (
@@ -94,4 +97,17 @@ export default async function PlayerPage({
     default:
       notFound();
   }
+}
+
+/** Says why the profile shows another level than the URL's `?level=` (no games there, or not a level; never echoed). */
+function ProfileLevelNotice({ requested, shown, name }: { requested: string | undefined; shown: LevelId; name: string }) {
+  if (!requested || requested === shown) return null;
+  const instead = levelById(shown).label;
+  return (
+    <p className="afl-notice compact" role="status">
+      {isLevelId(requested)
+        ? `${name} has no ${levelById(requested).label} games in the current data — showing ${instead}.`
+        : `The link asked for a level that does not exist — showing ${instead}.`}
+    </p>
+  );
 }

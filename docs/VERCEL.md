@@ -292,6 +292,12 @@ instances; "content" is when the Suspense content chunk arrives):
 Clicking a player link still navigates client-side with one RSC request (`?_rsc=…`), which the CDN
 can serve.
 
+**Prefetch on intent (D-034, 2026-12-08).** Resting the pointer on a link for 150 ms
+(`INTENT_DWELL_MS`), or touching it, prefetches that one page (Next.js 16 sends the route shell with
+`Next-Router-Prefetch` and the data as an RSC request); the click then needs no request. Page views,
+links scrolled into view, a pointer passing over links, keyboard focus and quick clicks still make
+none. `scripts/navigation.e2e.ts` pins all of these in a real browser.
+
 ### Navigation: router cache and pending hint (Phase 2A)
 
 Every page is dynamic, and Next.js 16 keeps dynamic pages in the browser's router cache for 0 s by

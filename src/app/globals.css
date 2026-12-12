@@ -2835,3 +2835,18 @@ ul.compare-notices {
 .org-affiliate .scroll-region + .scroll-region {
   margin-top: 8px;
 }
+
+/* Season leaders (T-705): one compact table per statistic. */
+.leaders-section {
+  margin-top: 14px;
+}
+.leaders-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px 16px;
+}
+.leaders-board h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+}

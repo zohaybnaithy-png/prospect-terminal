@@ -172,6 +172,8 @@ test("HTML documents are byte-identical with and without views", async () => {
     "/trends?level=aa",
     "/trends?level=high-a",
     "/trends?level=single-a",
+    "/leaders",
+    "/leaders?level=high-a",
     "/data",
     profile,
     `${profile}?level=aa`,

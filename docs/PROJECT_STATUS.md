@@ -1,8 +1,16 @@
 # Project status
 
-Last updated: 2026-12-07. Read this first, then docs/TASKS.md.
+Last updated: 2026-12-10. Read this first, then docs/TASKS.md.
 
 ## Current state
+- 2026-12-10 (nightly): owner merged #64 (T-702 Production check). T-707 promotion check on staging `bd9e08b`: ready-for-owner, no ⛔ (verify:preview 33/33, `dpl_69pLi8T3msqFByy53rcCc9Eig6Ns`, snapshot `eafb38a0abe8`; 19 commits to promote). Next: the owner opens the staging → main release PR; then the agent runs the T-702 check on the new Production.
+- 2026-12-09 (nightly): T-707 prep — promotion check on staging `11f1b73` verified 33/33; blocked only by the #58 merge commit on `main` (no file changes), reconciled by a back-merge PR (`claude/t-707-release-sync`). Then the owner opens the staging → main release PR. T-702 (#64) still awaits the owner.
+- 2026-12-08 (nightly): T-706 final QA pass found no defects (axe 0 violations on 19 routes at both widths; 22 routes × 2 widths clean for status, titles, overflow, console, keyboard focus); staging `e048c56` verified 33/33, timings at or under the T-102 baseline (`docs/reports/final-qa-2026-12.md`). T-702 (#64) awaits the owner; next T-707.
+- 2026-12-08: owner merged #63 (T-705 season leaders). T-702 read-only Production check in review; first run against Production `dpl_AAdYqbkyNtk7oAwszCqTTQuuKJkB`: 12/12.
+- 2026-12-08: #62 (T-703) guarded-merged → staging `430024a`, staging verified 33/33. T-704 dropped after measuring (compressed pages already 30–47 KB; trimming saves ~1 KB). T-705 season leaders in review.
+- 2026-12-08: owner merged #61 (T-708 prefetch on intent) → staging `64dcabf`. T-703 offseason clarity in review: pages now say "2026 season final · through …"; the AFL snapshot ends Oct 31 with 20 later games not loaded (refresh needs owner-approved ingestion).
+- 2026-12-08: owner reports Production "a little slow" → T-708 (D-034 prefetch on intent) PR, owner merges. Cold starts (~2.6 s first request after idle) remain; reducing them needs either Vercel settings (owner) or lazy per-level snapshot loading (agent follow-up, measure first).
+- 2026-12-08: owner merged #58 → `main` `906799a`; private Production deployment `dpl_AAdYqbkyNtk7oAwszCqTTQuuKJkB` built in snapshot mode (build guard passed; snapshot `eafb38a0abe8`, 5 levels, same as staging), Deployment Protection on (anonymous `/`, `/health`, `/players` → 302 to Vercel SSO). Rollback target: previous Production `prospect-terminal-mv54aos78`. Page-level checks behind protection wait for T-702 or the owner's signed-in browser (`verify:preview` refuses Production by design).
 - 2026-12-07: staging `182d76e` (PR #57 promotion check) verified 33/33 (`dpl_HYTUzxW6H7XkPf5s1WoFtjLhnsYk`, snapshot `eafb38a0abe8`). Release PR #58 (staging → main, private Production D-033) opened with the promotion report; its only ⛔ item is the local merge-halt file, which the owner must remove. Milestone 7 (launch polish by 2026-12-31) added to TASKS.md.
 - `staging` = `04c446b` (PRs #22–#36 and #38 merged: through T-104 docs, T-105 guarded merge, T-202 watchlist, T-204 organization pages, T-205 typeahead, T-206 directory compare picks, T-207 pages without JavaScript, T-305 golden note). `main` = `edc0084`, untouched.
 - `staging` Preview `dpl_3awSNJ1y9h8bJEDoj9bpuZSMT5Nb` passes `verify:preview` 33/33: snapshot mode, views on,

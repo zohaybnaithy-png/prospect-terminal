@@ -222,41 +222,90 @@ Regimen (owner, 2026-12-07: "finish the website working nicely by the end of 202
   **Dec 29–31** freeze: only fixes; refresh release PR #58 (staging → main) with a fresh promotion check.
 - No new methodology, ingestion, environment, Production or paid-service changes inside this milestone.
 
-### T-701 Error and edge-state sweep — `ready` (risk low)
+### T-708 Faster clicks: prefetch on intent — `done` (PR #61, merged by the owner 2026-12-08)
+Owner, 2026-12-08: Production feels "a little slow". Measured: compressed pages are small (17–56 KB) and the region is
+`pdx1`; cached pages answer in ~90 ms, but every click is an uncached function request (profiles 0.6–0.9 s on staging,
+~0.1–0.25 s locally; cold starts ~2.6 s). D-034: links prefetch on intent (150 ms rest or touch), so the click usually
+finds the page ready. Evidence: navigation e2e 21/21 (passing over = none; rest = one prefetch of that page; click after
+it = no request; cached revisits, history and the pending hint unchanged), unit 66/66 for the guard tests, lint,
+typecheck, build. Remaining slowness = cold starts (an idle private site scales to zero); options in PROJECT_STATUS.
+
+### T-701 Error and edge-state sweep — `done` (PR #60, merged 2026-12-08)
 Every route answers bad input honestly instead of a 500 or a blank page: unknown `?level=`, unknown player id,
 unknown org slug, `/compare` with 0/1/5 ids or ids from different levels, `/watchlist?ids=` with junk, empty search.
 The 404 page gets its own `<title>` ("Not found"). A test (or e2e) per case.
+Sweep result (local snapshot build): no 500s; unknown player/org → 404 page; `/compare` and `/watchlist` already
+explain ignored ids. Fixed: an unknown `?level=` on `/`, `/players`, `/trends` and profiles now says so with a fixed
+text (the value is never echoed, as before); a profile asked for a level the player has no games at says which level
+it shows instead; the root 404 has the title "Page not found".
 
-### T-702 Production post-deploy check (read-only) — `ready` (risk medium)
+### T-702 Production post-deploy check (read-only) — `done` (PR #64, merged by the owner 2026-12-09)
 `scripts/verify-production.ts` (run with `node --import tsx`, no package.json change): given the Production URL,
 checks `/health` ready, one directory page per level, one profile, Deployment Protection on (anonymous request
 refused), `x-robots-tag`/robots indexing off; sends the bypass header only to the given `*.vercel.app` host, never
 prints it. Turns RELEASE_CHECKLIST "after" items into one command. Never deploys or changes anything.
+Done: `node --import tsx scripts/verify-production.ts [--deployment dpl_…]` (12 checks, GET only, refuses anything
+but a READY Production deployment on its own `*.vercel.app` host; header guard shared with `verify:preview`).
+First run 2026-12-08 against `dpl_AAdYqbkyNtk7oAwszCqTTQuuKJkB` (main `906799a`): 12/12, including a cold start
+(two 503s, then ready). Tests: `scripts/verify-production.test.ts`.
 
-### T-703 Offseason clarity — `ready` (risk low)
+### T-703 Offseason clarity — `done` (PR #62, guarded merge 2026-12-08, staging verified 33/33)
 The 2026 season is over; pages must not read as if games are current. Where a page shows "last 7/14/30 days",
 recent results or the score strip, state the as-of date ("2026 season final · through Sep 13" / AFL "through
 Nov 15") so a December visitor reads windows as end-of-season. No change to Momentum values or windows.
+Done: `seasonProgress` (read-model) calls a level's season final when it has completed games and nothing after
+the latest one is left to play (cancelled games ignored; schedule only, never the wall clock). The score strip
+says "2026 season final · through Sep 20" or "Through Oct 31 · 20 later games not loaded" (snapshot data cannot
+pick up later games) and, in snapshot mode, no longer lists stale "next scheduled" games. Home shows the same line
+under the level picker; profiles say "season final, stats through …" and "Last 14 days to Sep 20"; trends say
+"2026 season final"; the "Live data" tag is now "Real data". Found: the AFL snapshot stops at Oct 31 with 20 later
+games unloaded (data refresh is owner-gated ingestion), so the AFL honestly reads as not final.
 
-### T-704 Directory payload trim — `ready` (risk medium)
+### T-704 Directory payload trim — `dropped` (measured 2026-12-08: not worth it; reopen only with new evidence)
 `/players` HTML is ~390 KB per level page. Measure HTML + RSC bytes per page; cut duplication (e.g. row data sent
 twice, unused columns in the payload) without changing what is shown. Report before/after bytes and warm timings
 from `verify:preview`; no regressions on other pages.
+Measured (local snapshot build, `/players?level=aaa`): 375 KB raw HTML but only 47 KB gzip / 30 KB brotli on the
+wire. The largest duplication (one inline star SVG per row) is 43 KB raw yet saves ~1 KB gzip / 0.25 KB brotli,
+because repetition compresses away. Byte trimming cannot make pages feel faster; the time is server work and cold
+starts. Also measured: loading all five level snapshots takes ~0.2 s locally (AAA 60–80 ms, AFL 2–4 ms), a small
+part of the ~2.6 s cold start, so lazy per-level loading is not worth its complexity either.
 
-### T-705 Season leaders by level — `ready` (risk low)
+### T-705 Season leaders by level — `done` (PR #63, merged by the owner 2026-12-08)
 A `/leaders?level=` page: top 10 per stat (hitters AVG/OBP/SLG/OPS/HR/SB/BB%/K%; pitchers ERA/WHIP/K%/BB%/K-BB%/IP)
 with the level's qualification threshold stated, built from the same per-level season lines as the directory
 (no cross-level blending). Linked from the header and the home Recent Leaders card. Snapshot mode, CDN-cached like
 the directory, works without JavaScript.
+Done: `src/services/leaders.ts` + `/leaders?level=`. Qualification = the minor leagues' published 2.7 PA / 0.8 IP
+per game played by the player's latest roster team at the level (stated on the page with the example threshold);
+counting stats (HR, SB, IP) need no minimum and skip zeros; ties share a rank. Header "Leaders" link, "Season
+leaders →" on the home Recent Leaders card, CDN-cached like the directory (`CDN_CACHED_ROUTES`). Tests:
+`scripts/leaders.test.ts`.
 
-### T-706 Final QA pass — `ready` after T-701..T-705 (risk low)
+### T-706 Final QA pass — `done` (PR #65, guarded merge 2026-12-08, staging `11f1b73` verified 33/33; report `docs/reports/final-qa-2026-12.md`)
 qa-engineer run on the staging Preview: every route at desktop and mobile widths, keyboard navigation, a11y scan,
 console/network errors, timings vs the T-102 baseline. Fix what it finds in small PRs.
+Result: no defects. axe (WCAG 2.0–2.2 A/AA) 0 violations on 19 routes × desktop/mobile × as-loaded/expanded;
+22 routes × 2 widths: correct status (404 for unknown player/org/path), one `h1`, a page title, no horizontal
+overflow, no console or failed requests; keyboard order skip link → logo → search → nav with visible focus.
+Staging `e048c56` verify:preview 33/33 with timings at or under the T-102 baseline. `a11y:scan` now also covers
+`/leaders`, `/orgs`, `/compare` and one organization page. (Started while T-702 #64 waits on the owner: it adds
+an ops script only, no page change.)
 
 ### T-707 Release refresh — `ready` after T-706 (risk low)
 Re-run `scripts/promotion-check.ts` on the final staging commit; update release PR #58's body with the report and
 the list of user-visible changes since `main`. The owner sets Production env vars and merges; the agent then runs
 T-702's check against Production and records the result in PROJECT_STATUS.md.
+Progress 2026-12-09 (nightly): #58 is merged, so the refresh needs a new staging → main release PR, which only the
+owner opens (agents open PRs against `staging` only). Promotion check on staging `11f1b73`: verify:preview 33/33
+(`dpl_EmwP6v3QBYARpL5fcD1f6gjPe51d`, snapshot `eafb38a0abe8`); its one ⛔ was "main has commits that staging
+lacks" — only the #58 merge commit `906799a` (no file changes). Branch `claude/t-707-release-sync` merges `main`
+back into `staging` (tree unchanged) so the check can pass; after each release merge, repeat this back-merge.
+Progress 2026-12-10 (nightly): #66 (back-merge) and #64 (T-702) are merged. Promotion check on staging `bd9e08b`:
+verdict **ready-for-owner**, no ⛔ items — verify:preview 33/33 (`dpl_69pLi8T3msqFByy53rcCc9Eig6Ns`, snapshot
+`eafb38a0abe8`), no merge halt, `main` `906799a` is an ancestor (19 commits to promote). Left: 👤 items only — the
+owner opens and merges the staging → main release PR (Production env vars, protection, plan as listed by the check);
+afterwards the agent runs `node --import tsx scripts/verify-production.ts` and records the result here.
 
 ## Milestone 5–6 — Data breadth and launch (owner-gated)
 

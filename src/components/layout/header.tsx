@@ -11,6 +11,7 @@ const links = [
   ["Players", "/players"],
   ["Orgs", "/orgs"],
   ["Trends", "/trends"],
+  ["Leaders", "/leaders"],
   ["Data", "/data"],
   ["Watchlist", "/watchlist"],
 ] as const;

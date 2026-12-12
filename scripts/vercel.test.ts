@@ -549,14 +549,14 @@ describe("2. prefetching is off by default", () => {
     assert.match(eslint, /name: "next\/link"/);
   });
 
-  test("the wrapper renders Next.js Link with prefetch false unless the caller opts in", async () => {
-    const { default: Link } = await import("../src/components/ui/app-link");
-    const off = Link({ href: "/players", children: "x" }) as { props: { prefetch: unknown; href: string } };
-    assert.equal(off.props.prefetch, false);
-    assert.equal(off.props.href, "/players");
-    const on = Link({ href: "/", prefetch: true, children: "x" }) as { props: { prefetch: unknown } };
-    assert.equal(on.props.prefetch, true);
-    assert.equal((Link({ href: "/", prefetch: null, children: "x" }) as { props: { prefetch: unknown } }).props.prefetch, null);
+  test("the wrapper gives Next.js Link prefetch false unless the caller opts in or the visitor shows intent (D-034)", async () => {
+    const { linkPrefetch, INTENT_DWELL_MS } = await import("../src/components/ui/app-link");
+    assert.equal(linkPrefetch(undefined, false), false);
+    assert.equal(linkPrefetch(true, false), true);
+    assert.equal(linkPrefetch(null, false), null);
+    assert.equal(linkPrefetch(false, true), false, "an explicit false is never overridden by intent");
+    assert.equal(linkPrefetch(undefined, true), true);
+    assert.ok(INTENT_DWELL_MS >= 100, "a pointer merely passing over links must not prefetch");
   });
 
   test("programmatic navigation does not prefetch either", () => {
@@ -573,7 +573,7 @@ describe("3. CDN caching", () => {
   });
 
   test("only public data pages; never /health or development pages", () => {
-    assert.deepEqual([...CDN_CACHED_ROUTES], ["/", "/players", "/players/:id", "/compare", "/watchlist", "/orgs", "/orgs/:slug", "/trends", "/data", "/robots.txt", "/sitemap.xml"]);
+    assert.deepEqual([...CDN_CACHED_ROUTES], ["/", "/players", "/players/:id", "/compare", "/watchlist", "/orgs", "/orgs/:slug", "/trends", "/leaders", "/data", "/robots.txt", "/sitemap.xml"]);
     // /trends/data sets its header itself (a next.config header would override its error no-store).
     assert.ok(!CDN_CACHED_ROUTES.includes("/trends/data" as never));
     const sources = new Set(cdnCacheRules(true).map((r) => r.source));
