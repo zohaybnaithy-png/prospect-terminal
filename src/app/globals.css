@@ -1395,6 +1395,13 @@ a.reset-button {
   display: grid;
   gap: 22px;
 }
+/* The level nav and its note read as one block: no grid gap + margins between them (was 43px). */
+.trends-stack > .level-nav {
+  margin: 0;
+}
+.trends-stack > .level-nav + .table-note {
+  margin: -12px 0 0;
+}
 .riser-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
