@@ -354,6 +354,14 @@ fast-forward, merge halt, range notes (migration 0004 is not read by the site; t
 `PT_DATA_SOURCE=snapshot` on Production), and lists owner-only items (env, protection, plan, approval, licensing).
 Never merges, deploys or reads environment variables. Recognizes D-033 (private Production accepted).
 ### T-601 Data licensing — `blocked` (legal decision; hard launch blocker)
+### T-604 Licence-readiness site changes — `in-review` (branch `claude/licensing-readiness`)
+Prepares the site for the MLBAM permission request (docs/LICENSING-OUTREACH.md §5): footer attribution to MLB Advanced
+Media and a non-affiliation notice on every page; `/legal` (data source, terms of use: no scraping/bulk reuse/betting,
+privacy, corrections and removal), in the sitemap and CDN-cached like `/data`; full birth dates shown only for players
+18 or older on the level's as-of date (age only for minors); a MiLB.com link. Owner items: publish a corrections
+contact (`CORRECTIONS_CONTACT`, src/lib/site-notices.ts) and replace the attribution wording with MLBAM's once agreed.
+Not done: per-player links to official MiLB.com profiles need the MLB person ID in the read model, which today keeps
+provider IDs inside `source_identities` (owner decision).
 ### T-602 Privacy notice + retention, error monitoring, production verification — `blocked` on T-601
 
 ## Known bugs / debt (tracked here, fix through tasks above)

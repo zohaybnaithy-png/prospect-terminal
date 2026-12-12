@@ -508,6 +508,7 @@ describe("crawl policy", () => {
       "https://p.example/players",
       "https://p.example/trends",
       "https://p.example/data",
+      "https://p.example/legal",
       "https://p.example/players/p1",
       "https://p.example/players/p2",
       "https://p.example/players/p3",

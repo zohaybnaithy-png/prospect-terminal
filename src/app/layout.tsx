@@ -6,6 +6,7 @@ import { metadataBase } from "@/lib/site-url";
 import { indexingEnabled } from "@/lib/indexing";
 import { webAnalyticsEnabled } from "@/lib/web-analytics";
 import { WebAnalytics } from "@/components/layout/web-analytics";
+import { DATA_ATTRIBUTION, NOT_AFFILIATED } from "@/lib/site-notices";
 import "./globals.css";
 /**
  * Request-time metadata so `metadataBase` (the origin of canonical URLs) comes from the server's
@@ -41,12 +42,14 @@ export default function RootLayout({
         <footer className="site-footer">
           <Link href="/">Prospect Terminal</Link>
           <span>
-            2026 MiLB (Triple-A to Single-A) and Arizona Fall League data via the MLB Stats API (development
-            use). Momentum measures recent change, not overall quality.
+            2026 MiLB (Triple-A to Single-A) and Arizona Fall League data. {DATA_ATTRIBUTION} {NOT_AFFILIATED}{" "}
+            Momentum measures recent change, not overall quality.
           </span>
           <Link href="/players">Players</Link>
           <Link href="/trends">Trends</Link>
           <Link href="/data">Data &amp; methodology</Link>
+          <Link href="/legal">Terms &amp; privacy</Link>
+          <a href="https://www.milb.com" rel="noopener">MiLB.com</a>
         </footer>
         {/* Vercel Web Analytics: only on Vercel, path-only page views (src/lib/web-analytics.ts). */}
         {webAnalyticsEnabled() && <WebAnalytics />}

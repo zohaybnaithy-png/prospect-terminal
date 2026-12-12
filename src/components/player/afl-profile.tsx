@@ -43,6 +43,7 @@ import { WatchlistStar } from "@/components/watchlist/star-button";
 import { ageVsLevel, formatAgeVsLevel, levelAgeContext } from "@/services/players/level-age";
 import { similarView } from "@/services/players/similar";
 import { SimilarPlayers } from "@/components/player/similar-players";
+import { showBirthDate } from "@/lib/site-notices";
 
 const windows = ["7d", "14d", "30d", "season"] as const;
 const ROLE_LABEL = { hitter: "Hitting", pitcher: "Pitching" } as const;
@@ -217,7 +218,8 @@ export function AflPlayerProfileView({
                 <dd>{player.weight}</dd>
               </div>
             )}
-            {player.birthDate && (
+            {/* Full birth date only for players 18 or older (privacy, minors); the age is shown above. */}
+            {player.birthDate && showBirthDate(player.birthDate, asOf) && (
               <div>
                 <dt>Born</dt>
                 <dd>{player.birthDate}</dd>

@@ -32,7 +32,7 @@ export function robotsFor(origin: string | null, env: Record<string, string | un
 }
 
 /** Public pages listed in the sitemap besides player profiles. */
-export const STATIC_PAGES = ["/", "/players", "/trends", "/data"] as const;
+export const STATIC_PAGES = ["/", "/players", "/trends", "/data", "/legal"] as const;
 
 /**
  * Google-style robots.txt matching (longest matching rule wins; Allow wins a tie; `*` matches any
