@@ -307,7 +307,7 @@ verdict **ready-for-owner**, no ⛔ items — verify:preview 33/33 (`dpl_69pLi8T
 owner opens and merges the staging → main release PR (Production env vars, protection, plan as listed by the check);
 afterwards the agent runs `node --import tsx scripts/verify-production.ts` and records the result here.
 
-### T-709 AFL organizations from MiLB affiliate rosters — `in-review` (branch `claude/afl-affiliate-org`)
+### T-709 AFL organizations from MiLB affiliate rosters — `done` (PR #69, merged by the owner 2026-12-12; org-page wording #74)
 Measured 2026-12-11 on snapshot `eafb38a0abe8`: 215 of 256 AFL players show "Organization unresolved" because the
 AFL roster source leaves the organization empty. 196 of them have same-season MiLB roster observations that all name
 one MLB organization (7 name two — trades — and 12 have none). The AFL loader now adds `affiliateOrganizationId` for
@@ -316,6 +316,15 @@ organization (`organizationSource: "milb-affiliate"`), and the profile link says
 untouched (no cross-level blending). Acceptance: unit tests; Preview profile of an affected player names the org.
 Verified 2026-12-11 on PR #69's Preview `dpl_C9YkyYKjiP1rEp8LvEHVe7jRyiHF` (33/33, snapshot `f3c0f491…`): an affected AFL
 profile names its MLB organization with the affiliate-roster note. Merge after release PR #68 so the release contents stay fixed.
+
+### T-710 Leaders Org column — `done` (PR #75, guarded merge 2026-12-12)
+Every leaders board shows the player's MLB organization (affiliate-roster note for AFL players, T-709); board tracks
+are at least 360px so no board scrolls sideways at 1366px (0 of 14 measured) and the page fits a 375px phone.
+
+### T-711 Compare: add players by name search — `done` (PR #76, guarded merge 2026-12-12)
+The compare page's "Add a player" box is the header typeahead limited to the comparison's level; a pick is resolved
+server-side (`addKey` → `resolveNameKey`) and redirected to the canonical `ids` URL. Pasting a profile link still
+works without JavaScript. Tests: compare 25/25, navigation e2e step (keyboard pick).
 
 ## Milestone 5–6 — Data breadth and launch (owner-gated)
 
