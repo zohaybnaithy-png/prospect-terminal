@@ -354,7 +354,7 @@ fast-forward, merge halt, range notes (migration 0004 is not read by the site; t
 `PT_DATA_SOURCE=snapshot` on Production), and lists owner-only items (env, protection, plan, approval, licensing).
 Never merges, deploys or reads environment variables. Recognizes D-033 (private Production accepted).
 ### T-601 Data licensing — `blocked` (legal decision; hard launch blocker)
-### T-604 Licence-readiness site changes — `in-review` (branch `claude/licensing-readiness`)
+### T-604 Licence-readiness site changes — `done` (PR #73, merged by the owner 2026-12-12)
 Prepares the site for the MLBAM permission request (docs/LICENSING-OUTREACH.md §5): footer attribution to MLB Advanced
 Media and a non-affiliation notice on every page; `/legal` (data source, terms of use: no scraping/bulk reuse/betting,
 privacy, corrections and removal), in the sitemap and CDN-cached like `/data`; full birth dates shown only for players
