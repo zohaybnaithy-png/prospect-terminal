@@ -387,6 +387,10 @@ h3 {
   padding: 0 26px 26px;
   min-height: 60vh;
 }
+/* Home: the page heading is screen-reader only, so its level nav would sit flush against the score strip. */
+.main-shell > .sr-only:first-child + .level-nav {
+  margin-top: 14px;
+}
 .page-heading {
   padding: 21px 0 18px;
 }
