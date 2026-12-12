@@ -292,7 +292,7 @@ Staging `e048c56` verify:preview 33/33 with timings at or under the T-102 baseli
 `/leaders`, `/orgs`, `/compare` and one organization page. (Started while T-702 #64 waits on the owner: it adds
 an ops script only, no page change.)
 
-### T-707 Release refresh — `in-review` (release PR #68 staging `a85cb17` → main opened 2026-12-11, promotion check ready-for-owner, owner merges)
+### T-707 Release refresh — `done` (release #68 merged by the owner 2026-12-12; Production `dpl_8QHdD2BfnrjH3dEYfivHYBiq5vwr` checked 12/12)
 Re-run `scripts/promotion-check.ts` on the final staging commit; update release PR #58's body with the report and
 the list of user-visible changes since `main`. The owner sets Production env vars and merges; the agent then runs
 T-702's check against Production and records the result in PROJECT_STATUS.md.
