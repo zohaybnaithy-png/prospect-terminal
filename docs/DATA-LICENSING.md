@@ -4,7 +4,7 @@
 MLB Stats API (`statsapi.mlb.com`). The repository has treated this as development use from the
 start (CLAUDE.md *Data licensing*, README, the site's footer and Data page). Nothing here is legal
 advice. It lists what must be answered, by whom, before the site is public, especially if it is
-commercial.
+commercial. Who to ask and how: [LICENSING-OUTREACH.md](./LICENSING-OUTREACH.md).
 
 **A publicly reachable API is not a licence.** Being able to request the data says nothing about
 the right to store it in bulk, republish it, derive products from it, or make money from them. The
