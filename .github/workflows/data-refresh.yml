@@ -1,0 +1,78 @@
+# In-season data refresh (T-502, docs/DATA-REFRESH.md "Scheduled refresh on GitHub Actions").
+# Twice a day: `refresh:data --apply` (MiLB + AFL, each only inside its season window; otherwise "nothing due"),
+# then a Vercel deploy hook ONLY if new rows were written, so the next build exports the new snapshot.
+#
+# Inert until the owner configures it (repository Settings → Secrets and variables → Actions):
+#   secrets   INGESTION_DATABASE_URL   writer connection string for the database Production reads
+#             VERCEL_DEPLOY_HOOK_URL   Vercel → Project → Settings → Git → Deploy Hooks (branch: main)
+#             PT_REFRESH_PING_URL      optional dead-man's switch (e.g. healthchecks.io)
+#   variables PT_WRITE_TARGET_ENDPOINT the Neon endpoint id (ep-…) that INGESTION_DATABASE_URL must point at
+# Scheduled workflows run only from the default branch (main) and never for pull requests or forks.
+name: Data refresh
+
+on:
+  schedule:
+    - cron: "20 10 * * *"
+    - cron: "20 16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  refresh:
+    name: Refresh data and redeploy if changed
+    if: github.repository == 'zohaybnaithy-png/prospect-terminal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Check configuration
+        id: config
+        env:
+          HAS_DB: ${{ secrets.INGESTION_DATABASE_URL != '' }}
+          HAS_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL != '' }}
+          HAS_TARGET: ${{ vars.PT_WRITE_TARGET_ENDPOINT != '' }}
+        run: |
+          if [ "$HAS_DB" = true ] && [ "$HAS_HOOK" = true ] && [ "$HAS_TARGET" = true ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Data refresh is not configured yet (secrets/variables missing); nothing to do."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.config.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: steps.config.outputs.ready == 'true'
+      - name: Refresh (writes to the configured database only)
+        id: refresh
+        if: steps.config.outputs.ready == 'true'
+        env:
+          INGESTION_DATABASE_URL: ${{ secrets.INGESTION_DATABASE_URL }}
+          PT_WRITE_TARGET_ENDPOINT: ${{ vars.PT_WRITE_TARGET_ENDPOINT }}
+          PT_REFRESH_PING_URL: ${{ secrets.PT_REFRESH_PING_URL }}
+        run: npm run -s refresh:data -- --apply --log-dir="$RUNNER_TEMP/refresh" > "$RUNNER_TEMP/job.json"
+      - name: Redeploy if new data was written
+        if: always() && steps.refresh.outcome != 'skipped' && steps.config.outputs.ready == 'true'
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: node --import tsx scripts/refresh-redeploy.ts "$RUNNER_TEMP/job.json"
+      - name: Keep the job record
+        if: always() && steps.config.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: refresh-job-${{ github.run_id }}
+          path: ${{ runner.temp }}/job.json
+          if-no-files-found: ignore
+          retention-days: 30
