@@ -3,6 +3,7 @@
 Last updated: 2026-12-12. Read this first, then docs/TASKS.md.
 
 ## Current state
+- 2026-12-13: release #81 (staging fe7406b → main a29ca22) merged by the owner; Production dpl_C8mSHPWBSFNmX5RUoPRTYCCZr6wL, verify-production 12/12 (rollback target dpl_8QHdD2BfnrjH3dEYfivHYBiq5vwr). main back-merged (#82, guarded). Quality sweep (375px, basic accessibility, keyboard, bad-value scan of ~90 pages): two findings, both /analytics/models, fixed in #83.
 - 2026-12-12: owner merged #72 (D-035 gate exceptions), #70 and #71. Guarded merges (no owner click): #74 org-page wording, #75 leaders Org column (T-710), #76 compare name search (T-711). Owner merged #73 (T-604 licence-readiness notices, /legal) and #79 (home spacing). All on staging; next release (staging → main) carries #69, #73–#79.
 - 2026-12-12: owner started MLB data-licensing outreach (T-601): research and plan in docs/LICENSING-OUTREACH.md (MLBAM is the rights holder for MiLB and AFL data too; routes: written MLBAM permission or a Sportradar licence). T-604 licence-readiness site changes in review.
 - 2026-12-12: Production `dpl_8QHdD2BfnrjH3dEYfivHYBiq5vwr` (main `b15f9f5`, release #68) checked with scripts/verify-production.ts: 12/12 (protection on before and after, health ready after one cold-start 503, all five levels, profile, noindex, robots). Rollback target: previous Production `dpl_AAdYqbkyNtk7oAwszCqTTQuuKJkB` (`906799a`).
