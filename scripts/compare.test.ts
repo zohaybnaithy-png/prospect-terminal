@@ -19,6 +19,7 @@ import {
   compareHref,
   existingCompareIds,
   parseCompareQuery,
+  resolveCompareAdd,
 } from "../src/services/compare/query";
 import type { LevelSnapshot } from "../src/services/competition/types";
 import { aflDirectoryRows, levelDirectoryRows } from "../src/services/players/adapter";
@@ -34,7 +35,7 @@ const A = u(31),
 describe("parseCompareQuery", () => {
   test("valid input: level, ids in order, role defaults to hitters", () => {
     const q = parseCompareQuery({ level: "aa", ids: `${A},${B}` });
-    assert.deepEqual(q, { level: "aa", levelProblem: null, role: "hitter", ids: [A, B], notices: [] });
+    assert.deepEqual(q, { level: "aa", levelProblem: null, role: "hitter", ids: [A, B], notices: [], addKey: null });
     assert.equal(parseCompareQuery({ level: "aa", ids: `${A},${B}`, role: "pitchers" }).role, "pitcher");
     assert.equal(parseCompareQuery({ level: "aa", ids: `${A},${B}`, role: "goalies" }).role, "hitter");
   });
@@ -293,5 +294,41 @@ describe("CompareTable markup", () => {
     // Remove links keep the other players, in order, and say whom they remove.
     assert.match(html, new RegExp(`href="/compare\\?level=afl&amp;ids=${IDS.pSteady},${IDS.improver}">Remove<span class="sr-only"> Steady Star from the comparison</span>`));
     assert.doesNotMatch(html, /prefetch/);
+  });
+});
+
+describe("add a player by name search (addKey)", () => {
+  const A = "aaaaaaaa-1111-4111-8111-111111111111";
+  const B = "bbbbbbbb-2222-4222-8222-222222222222";
+  const keyB = "bbbbbbbb2222";
+  const resolve = (key: string) => (B.replace(/-/g, "").startsWith(key) ? B : null);
+
+  test("a valid key is kept; a malformed one is dropped with a notice", () => {
+    assert.equal(parseCompareQuery({ level: "aaa", addKey: keyB.toUpperCase() }).addKey, keyB);
+    const bad = parseCompareQuery({ level: "aaa", addKey: "zz<script>" });
+    assert.equal(bad.addKey, null);
+    assert.ok(bad.notices.some((n) => n.includes("could not be found")));
+  });
+
+  test("resolves to the canonical comparison URL with the player appended", () => {
+    const q = parseCompareQuery({ level: "aaa", ids: A, role: "pitchers", addKey: keyB });
+    assert.deepEqual(resolveCompareAdd(q, resolve), { href: `/compare?level=aaa&ids=${A},${B}&role=pitchers`, notice: null });
+  });
+
+  test("already chosen: canonical URL without a duplicate; unknown key or full: no redirect, a notice", () => {
+    const dup = parseCompareQuery({ level: "aaa", ids: `${A},${B}`, addKey: keyB });
+    assert.deepEqual(resolveCompareAdd(dup, resolve), { href: `/compare?level=aaa&ids=${A},${B}`, notice: null });
+    const unknown = parseCompareQuery({ level: "aaa", ids: A, addKey: "cccccccccc" });
+    assert.equal(resolveCompareAdd(unknown, resolve).href, null);
+    assert.match(resolveCompareAdd(unknown, resolve).notice ?? "", /not at this level/);
+    const ids = ["1", "2", "3", "4"].map((d) => `${d.repeat(8)}-1111-4111-8111-111111111111`).join(",");
+    const full = parseCompareQuery({ level: "aaa", ids, addKey: keyB });
+    assert.equal(resolveCompareAdd(full, resolve).href, null);
+    assert.match(resolveCompareAdd(full, resolve).notice ?? "", /remove one first/);
+  });
+
+  test("no level or no key: nothing to do", () => {
+    assert.deepEqual(resolveCompareAdd(parseCompareQuery({ addKey: keyB }), resolve), { href: null, notice: null });
+    assert.deepEqual(resolveCompareAdd(parseCompareQuery({ level: "aaa" }), resolve), { href: null, notice: null });
   });
 });

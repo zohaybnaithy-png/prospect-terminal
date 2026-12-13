@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import Link from "@/components/ui/app-link";
 import { PageHeading } from "@/components/ui/primitives";
 import { AflDataNotice } from "@/components/afl/data-notice";
@@ -7,8 +8,11 @@ import { CompareTable } from "@/components/compare/compare-table";
 import { getCompetitionData } from "@/services/competition";
 import { unavailableLevels } from "@/services/competition/model";
 import { compareView, type CompareView } from "@/services/compare/model";
-import { COMPARE_MAX, COMPARE_MIN, compareHref, parseCompareQuery, type CompareQuery } from "@/services/compare/query";
-import { levelById } from "@/services/players/levels";
+import { COMPARE_MAX, COMPARE_MIN, compareHref, parseCompareQuery, resolveCompareAdd, type CompareQuery } from "@/services/compare/query";
+import { levelDirectoryRows } from "@/services/players/adapter";
+import { resolveNameKey } from "@/services/search/name-index";
+import { CompareAddSearch } from "@/components/compare/compare-add-search";
+import { levelById, type LevelId } from "@/services/players/levels";
 import { shortDate } from "@/lib/format";
 
 export const metadata: Metadata = {
@@ -28,6 +32,15 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export default async function ComparePage({ searchParams }: { searchParams: SearchParams }) {
   const [data, params] = await Promise.all([getCompetitionData(), searchParams]);
   const query = parseCompareQuery(params);
+  if (query.addKey && query.level && data.status === "ok") {
+    // A player picked in the add-a-player search: resolve its short key at this level, then show
+    // the canonical comparison URL (so a reload or a shared link never re-adds it).
+    const ls = data.levels.find((l) => l.level === query.level);
+    const ids = ls ? levelDirectoryRows(ls.snapshot, ls.level, "season").map((r) => r.id) : [];
+    const added = resolveCompareAdd(query, (key) => resolveNameKey(ids, key));
+    if (added.href) redirect(added.href);
+    if (added.notice) query.notices.push(added.notice);
+  }
   return (
     <>
       <Link href="/players" className="back-link">
@@ -92,7 +105,7 @@ function Comparison({
         </nav>
       </div>
       <Body view={view} />
-      {level && <AddPlayerForm query={query} />}
+      {level && <AddPlayerForm query={query} level={level} />}
     </>
   );
 }
@@ -178,24 +191,34 @@ function Instructions({ withForm }: { withForm: boolean }) {
         <strong>Add to compare</strong>.
       </li>
       <li>
-        {withForm ? "Paste another player's profile link into the box below and choose Add" : "Then add other players by pasting their profile links"}{" "}
+        {withForm ? "Search for another player in the box below (or paste a profile link and choose Add)" : "Then add other players by searching for them by name"}{" "}
         (up to {COMPARE_MAX} players, all at the same level).
       </li>
     </ol>
   );
 }
 
-/** Plain GET form: works without JavaScript; the server reads the first player id in `add`. */
-function AddPlayerForm({ query }: { query: CompareQuery }) {
+/**
+ * Plain GET form: works without JavaScript (the server reads the first player id in a pasted
+ * `add`); with JavaScript the input is a name search at this level (CompareAddSearch).
+ */
+function AddPlayerForm({ query, level }: { query: CompareQuery; level: LevelId }) {
   if (query.ids.length >= COMPARE_MAX)
     return <p className="table-note">The comparison is full ({COMPARE_MAX} players). Remove a player to add another.</p>;
   return (
     <form action="/compare" method="get" className="not-found-search compare-add">
-      {query.level && <input type="hidden" name="level" value={query.level} />}
+      <input type="hidden" name="level" value={level} />
       {query.ids.length > 0 && <input type="hidden" name="ids" value={query.ids.join(",")} />}
       {query.role === "pitcher" && <input type="hidden" name="role" value="pitchers" />}
       <label htmlFor="compare-add">Add a player</label>
-      <input id="compare-add" name="add" placeholder="Paste a player profile link" autoComplete="off" />
+      <CompareAddSearch
+        level={level}
+        hidden={{
+          level,
+          ...(query.ids.length ? { ids: query.ids.join(",") } : {}),
+          ...(query.role === "pitcher" ? { role: "pitchers" } : {}),
+        }}
+      />
       <button type="submit">Add</button>
     </form>
   );

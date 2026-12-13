@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { diffPaths, evaluateGate, findSecrets, sensitiveChanges, summarizeChecks, REQUIRED_CHECKS, type GateInput } from "./staging-gate-support";
+import { readFileSync } from "node:fs";
+import { CDN_CACHE_FILE, cdnRouteListOnly, diffPaths, evaluateGate, findSecrets, sensitiveChanges, summarizeChecks, REQUIRED_CHECKS, type GateInput } from "./staging-gate-support";
 
 const SHA = "f4d6cdc0f4d6cdc0f4d6cdc0f4d6cdc0f4d6cdc0";
 const allPass = Object.fromEntries(REQUIRED_CHECKS.map((n) => [n, "pass" as const]));
@@ -166,4 +167,45 @@ test("check rollup normalization: CheckRun and StatusContext, reruns", () => {
     { name: "D", status: "COMPLETED", conclusion: "SKIPPED" },
   ]);
   assert.deepEqual(s, { A: "pass", B: "pending", Vercel: "pass", C: "fail", D: "skipped" });
+});
+
+describe("routine exceptions (owner-approved 2026-12-12)", () => {
+  test("a back-merge of main with no file changes is ready; an empty diff otherwise stays blocked", () => {
+    const g = { ...base(), files: [], changedFileCount: 0, backMergeOfMain: true };
+    g.pr = { ...g.pr, headRefName: "claude/release-sync-1212" };
+    assert.equal(evaluateGate(g).decision, "ready");
+    assert.equal(evaluateGate({ ...g, backMergeOfMain: false }).decision, "blocked");
+    assert.equal(evaluateGate({ ...g, changedFileCount: 1 }).decision, "blocked", "GitHub must agree that nothing changed");
+    assert.equal(evaluateGate({ ...g, files: ["src/app/page.tsx"], changedFileCount: 1 }).decision, "blocked", "a back-merge that changes files is not routine");
+    assert.equal(evaluateGate({ ...g, preview: null }).decision, "blocked", "the Preview is still verified");
+  });
+
+  const current = readFileSync(CDN_CACHE_FILE, "utf8");
+  const withRoutes = (...routes: string[]) =>
+    current.replace('  "/data",\n', `  "/data",\n${routes.map((r) => `  "${r}",\n`).join("")}`);
+
+  test("cdn-cache.ts: adding page routes to CDN_CACHED_ROUTES is the only routine edit", () => {
+    assert.ok(current.includes('  "/data",\n'), "fixture anchor exists");
+    assert.equal(cdnRouteListOnly(current, withRoutes("/teams")), true);
+    assert.equal(cdnRouteListOnly(current, withRoutes("/teams", "/teams/:slug")), true);
+    assert.equal(cdnRouteListOnly(current, current), false, "no change is not a route addition");
+    assert.equal(cdnRouteListOnly(current, withRoutes("/:path*")), false, "wildcards");
+    assert.equal(cdnRouteListOnly(current, withRoutes("/api/(.*)")), false, "regex");
+    assert.equal(cdnRouteListOnly(current, withRoutes("/teams?x=1")), false, "query");
+    assert.equal(cdnRouteListOnly(current, withRoutes("/players")), false, "duplicate");
+    for (const r of ["/health", "/health/deep", "/api/x", "/search", "/search/player"])
+      assert.equal(cdnRouteListOnly(current, withRoutes(r)), false, `${r} is not a page`);
+    assert.equal(cdnRouteListOnly(current, current.replace('  "/watchlist",\n', "")), false, "removal");
+    assert.equal(cdnRouteListOnly(current, withRoutes("/teams").replace('  "/compare",', '  "/comparex",')), false, "edit inside the list");
+    assert.equal(cdnRouteListOnly(current, withRoutes("/teams").replace("max-age", "max-age-x")), false, "edit outside the list");
+    assert.equal(cdnRouteListOnly(current, withRoutes("/teams").replace('{ type: "header", key: "rsc" },\n', "")), false, "conditions");
+  });
+
+  test("the gate drops cdn-cache.ts from needs-human only when the route-list check holds", () => {
+    const g = { ...base(), files: [CDN_CACHE_FILE, "src/app/teams/page.tsx"], changedFileCount: 2 };
+    assert.equal(evaluateGate(g).decision, "needs-human");
+    assert.equal(evaluateGate({ ...g, cdnRouteListOnly: true }).decision, "ready");
+    const other = { ...g, files: [CDN_CACHE_FILE, "next.config.ts"], cdnRouteListOnly: true };
+    assert.deepEqual(evaluateGate(other).sensitive.map((x) => x.path), ["next.config.ts"], "other sensitive files still need a human");
+  });
 });

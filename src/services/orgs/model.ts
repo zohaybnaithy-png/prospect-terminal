@@ -3,7 +3,8 @@
  * affiliate. Built from the same per-level directory rows as /players (server-side, snapshot data
  * only). Statistics and Momentum stay per level: nothing is combined across levels.
  *
- * A row's organization and team are the player's latest source roster observation at that level,
+ * A row's organization and team are the player's latest source roster observation at that level
+ * (AFL: or, when that names none, the organization of every same-season MiLB affiliate roster observation),
  * so a player who changed affiliates appears under the team they were last rostered with.
  */
 import type { LevelSnapshot } from "@/services/competition/types";

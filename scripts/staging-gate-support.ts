@@ -116,6 +116,45 @@ export function summarizeChecks(rollup: CheckRollupEntry[]): Record<string, Chec
   return out;
 }
 
+/** The one sensitive file that may change without a human, under `cdnRouteListOnly` (below). */
+export const CDN_CACHE_FILE = "src/lib/cdn-cache.ts";
+
+const ROUTE_LIST_START = "export const CDN_CACHED_ROUTES = [";
+const ROUTE_LIST_END = "] as const;";
+/** A page route: lower-case segments or `:param`s; no wildcards, no regex, no query. */
+const ROUTE_ENTRY = /^ {2}"\/[a-z0-9-]+(\/(:[a-z][a-zA-Z]*|[a-z0-9-]+))*",$/;
+/** Never routine: not pages (health/readiness, APIs, the search resolver, Next.js internals). */
+const ROUTE_DENY = /^ {2}"\/(health|api|search|_next)(\/|")/;
+
+/**
+ * True when `after` differs from `before` only by new page routes added to `CDN_CACHED_ROUTES`
+ * (every other line identical and in order, nothing removed or edited inside the list either).
+ * That is how a new public page joins the CDN cache, the same rule every listed route already has.
+ * Any other edit of the file (the rule, the conditions, the header) still needs a human.
+ */
+export function cdnRouteListOnly(before: string, after: string): boolean {
+  const split = (t: string) => {
+    const lines = t.split("\n");
+    const start = lines.indexOf(ROUTE_LIST_START);
+    if (start < 0 || lines.indexOf(ROUTE_LIST_START, start + 1) >= 0) return null;
+    const end = lines.indexOf(ROUTE_LIST_END, start);
+    if (end < 0) return null;
+    return { head: lines.slice(0, start + 1), list: lines.slice(start + 1, end), tail: lines.slice(end) };
+  };
+  const a = split(before);
+  const b = split(after);
+  if (!a || !b) return false;
+  const same = (x: string[], y: string[]) => x.length === y.length && x.every((l, i) => l === y[i]);
+  if (!same(a.head, b.head) || !same(a.tail, b.tail)) return false;
+  if (b.list.length <= a.list.length || new Set(b.list).size !== b.list.length) return false;
+  let i = 0;
+  for (const line of b.list) {
+    if (i < a.list.length && line === a.list[i]) i++;
+    else if (!ROUTE_ENTRY.test(line) || ROUTE_DENY.test(line)) return false;
+  }
+  return i === a.list.length;
+}
+
 export type GateInput = {
   pr: { number: number; state: string; isDraft: boolean; baseRefName: string; headRefName: string; headRefOid: string; mergeable: string; mergeStateStatus: string; changedFiles?: number };
   expectedSha: string;
@@ -130,6 +169,14 @@ export type GateInput = {
   preview: { ok: boolean; sha?: string; pr?: string | number; failed?: string[] } | null;
   /** PR head re-read after all checks; must still equal expectedSha. */
   headAfterChecks?: string;
+  /**
+   * Set by the gate when the verified sha only merges `origin/main` into staging: origin/main is an
+   * ancestor of the sha but not of origin/staging, and the diff from staging is empty. Such a PR
+   * changes no file, so its empty path list is not a blocker.
+   */
+  backMergeOfMain?: boolean;
+  /** Set by the gate when cdnRouteListOnly(staging version, sha version) holds for CDN_CACHE_FILE. */
+  cdnRouteListOnly?: boolean;
 };
 
 export type GateVerdict = { decision: "ready" | "needs-human" | "blocked"; reasons: string[]; sensitive: { path: string; reason: string }[] };
@@ -154,7 +201,8 @@ export function evaluateGate(g: GateInput): GateVerdict {
   }
   for (const [name, s] of Object.entries(g.checks))
     if ((s === "fail" || s === "pending") && !(REQUIRED_CHECKS as readonly string[]).includes(name)) blockers.push(`check "${name}" is ${s}`);
-  if (g.files.length === 0) blockers.push("no changed paths found in the diff");
+  if (g.files.length === 0 && !(g.backMergeOfMain && g.changedFileCount === 0)) blockers.push("no changed paths found in the diff");
+  if (g.files.length > 0 && g.backMergeOfMain) blockers.push("a back-merge of main must not change any file");
   if (g.changedFileCount !== undefined && g.changedFileCount > 0) {
     // Renames contribute two paths, so the diff may list more paths than GitHub's count, never fewer.
     if (g.files.length < g.changedFileCount) blockers.push(`diff lists ${g.files.length} paths but GitHub reports ${g.changedFileCount} changed files`);
@@ -168,7 +216,7 @@ export function evaluateGate(g: GateInput): GateVerdict {
     if (g.preview.pr !== undefined && String(g.preview.pr) !== String(g.pr.number)) blockers.push(`Preview deployment belongs to PR ${g.preview.pr}, not #${g.pr.number}`);
   }
   if (g.headAfterChecks !== undefined && g.headAfterChecks !== g.expectedSha) blockers.push("PR head moved while the gate ran");
-  const sensitive = sensitiveChanges(g.files);
+  const sensitive = sensitiveChanges(g.files).filter((c) => !(c.path === CDN_CACHE_FILE && g.cdnRouteListOnly));
   if (blockers.length) return { decision: "blocked", reasons: blockers, sensitive };
   if (sensitive.length) return { decision: "needs-human", reasons: sensitive.map((s) => `${s.path}: ${s.reason}`), sensitive };
   return { decision: "ready", reasons: [], sensitive };

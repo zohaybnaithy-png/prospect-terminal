@@ -80,8 +80,9 @@ export default async function OrgPage({ params }: { params: Promise<{ slug: stri
         <h1>{r.org.name}</h1>
         <p>
           Players whose latest source roster observation at a level is with this organization, by
-          level and affiliate. Season lines and Momentum are from that level only; nothing is
-          combined or adjusted across levels.
+          level and affiliate (Fall League players without an organization on the Fall League roster
+          are listed when all of their 2026 MiLB affiliate rosters name this one). Season lines and
+          Momentum are from that level only; nothing is combined or adjusted across levels.
         </p>
       </div>
       <p className="table-note">

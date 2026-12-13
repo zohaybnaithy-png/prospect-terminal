@@ -573,7 +573,7 @@ describe("3. CDN caching", () => {
   });
 
   test("only public data pages; never /health or development pages", () => {
-    assert.deepEqual([...CDN_CACHED_ROUTES], ["/", "/players", "/players/:id", "/compare", "/watchlist", "/orgs", "/orgs/:slug", "/trends", "/leaders", "/data", "/robots.txt", "/sitemap.xml"]);
+    assert.deepEqual([...CDN_CACHED_ROUTES], ["/", "/players", "/players/:id", "/compare", "/watchlist", "/orgs", "/orgs/:slug", "/trends", "/leaders", "/data", "/legal", "/robots.txt", "/sitemap.xml"]);
     // /trends/data sets its header itself (a next.config header would override its error no-store).
     assert.ok(!CDN_CACHED_ROUTES.includes("/trends/data" as never));
     const sources = new Set(cdnCacheRules(true).map((r) => r.source));

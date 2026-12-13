@@ -8,6 +8,7 @@
 import type { Role } from "@/analytics/config";
 import { isLevelId, type LevelId } from "@/services/players/levels";
 import { PLAYER_UUID_IN_TEXT, ignoredIdsNotice, parseIdTokens, splitIdList } from "@/services/players/id-list";
+import { isNameKey } from "@/services/search/name-index";
 
 export const COMPARE_MIN = 2;
 export const COMPARE_MAX = 4;
@@ -31,6 +32,11 @@ export interface CompareQuery {
   ids: string[];
   /** Input problems to show the visitor (never fatal). */
   notices: string[];
+  /**
+   * A player picked in the add-a-player search: the name index's short key (a hex prefix of the
+   * player's id), resolved against the comparison's level by the page (`resolveCompareAdd`).
+   */
+  addKey: string | null;
 }
 
 /**
@@ -52,11 +58,32 @@ export function parseCompareQuery(params: Params): CompareQuery {
     if (found) tokens.push(found);
     else notices.push("Couldn't find a player id in what was entered — paste a player profile link.");
   }
+  const keyText = one(params.addKey).trim().toLowerCase();
+  const addKey = keyText && isNameKey(keyText) ? keyText : null;
+  if (keyText && !addKey) notices.push("That player could not be found — search again.");
   const { ids, invalid, duplicate, extra } = parseIdTokens(tokens, COMPARE_MAX);
   if (invalid) notices.push(ignoredIdsNotice(invalid, "invalid"));
   if (duplicate) notices.push(ignoredIdsNotice(duplicate, "duplicate"));
   if (extra) notices.push(`Up to ${COMPARE_MAX} players can be compared; ${extra} more ${extra === 1 ? "was" : "were"} left out.`);
-  return { level, levelProblem, role, ids, notices };
+  return { level, levelProblem, role, ids, notices, addKey };
+}
+
+/**
+ * The comparison URL after adding the player whose id `resolve` finds for `query.addKey`, or null
+ * when it cannot be added (no key, no level, unknown key, duplicate, or full); the page then shows
+ * the comparison as it was, with `notice`.
+ */
+export function resolveCompareAdd(
+  query: CompareQuery,
+  resolve: (key: string) => string | null,
+): { href: string | null; notice: string | null } {
+  if (!query.addKey || !query.level) return { href: null, notice: null };
+  const id = resolve(query.addKey)?.toLowerCase() ?? null;
+  if (!id) return { href: null, notice: "That player is not at this level any more — search again." };
+  if (query.ids.includes(id)) return { href: compareHref({ level: query.level, ids: query.ids, role: query.role }), notice: null };
+  if (query.ids.length >= COMPARE_MAX)
+    return { href: null, notice: `Up to ${COMPARE_MAX} players can be compared; remove one first.` };
+  return { href: compareHref({ level: query.level, ids: [...query.ids, id], role: query.role }), notice: null };
 }
 
 /** Canonical comparison URL; defaults (hitters) are omitted. */

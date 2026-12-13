@@ -13,7 +13,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { diffPaths, evaluateGate, findSecrets, summarizeChecks, type CheckRollupEntry, type GateInput } from "./staging-gate-support";
+import { CDN_CACHE_FILE, cdnRouteListOnly, diffPaths, evaluateGate, findSecrets, summarizeChecks, type CheckRollupEntry, type GateInput } from "./staging-gate-support";
 import { TRUSTED_FILES } from "./staging-merge-support";
 
 const log = (l: string) => process.stderr.write(`[staging-gate] ${l}\n`);
@@ -63,6 +63,28 @@ function main() {
   const diff = run("git", ["diff", "--find-renames", `origin/staging...${sha}`]);
   const files = diffPaths(diff);
 
+  // Routine exceptions, decided here from git (never from the PR's own claims); see staging-gate-support.ts.
+  const isAncestor = (a: string, b: string) => {
+    try {
+      execFileSync("git", ["merge-base", "--is-ancestor", a, b], { stdio: "ignore" });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  run("git", ["fetch", "-q", "origin", "main"]);
+  const backMergeOfMain = files.length === 0 && isAncestor("origin/main", sha) && !isAncestor("origin/main", "origin/staging");
+  let routeListOnly = false;
+  if (files.includes(CDN_CACHE_FILE)) {
+    try {
+      routeListOnly = cdnRouteListOnly(run("git", ["show", `origin/staging:${CDN_CACHE_FILE}`]), run("git", ["show", `${sha}:${CDN_CACHE_FILE}`]));
+    } catch {
+      routeListOnly = false;
+    }
+  }
+  if (backMergeOfMain) log("back-merge of origin/main with no file changes");
+  if (routeListOnly) log(`${CDN_CACHE_FILE}: only new page routes added to CDN_CACHED_ROUTES`);
+
   const scanErrors: string[] = [];
   let secrets: string[] = [];
   try {
@@ -99,6 +121,8 @@ function main() {
     scanErrors,
     preview,
     headAfterChecks: after.headRefOid,
+    backMergeOfMain,
+    cdnRouteListOnly: routeListOnly,
   });
   for (const r of verdict.reasons) log(`${verdict.decision === "blocked" ? "BLOCK" : "HUMAN"} ${r}`);
   log(`decision: ${verdict.decision}`);

@@ -18,7 +18,7 @@ export default async function OrgsPage() {
   const heading = (
     <PageHeading
       title="Organizations"
-      description="MLB parent organizations with players in the loaded levels. Counts are players with a 2026 line at each level, by their latest source roster observation there."
+      description="MLB parent organizations with players in the loaded levels. Counts are players with a 2026 line at each level, by their latest source roster observation there (Fall League: the organization all of the player’s 2026 MiLB affiliate rosters name, when the Fall League roster lists none)."
     />
   );
   if (data.status !== "ok")

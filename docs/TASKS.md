@@ -292,7 +292,7 @@ Staging `e048c56` verify:preview 33/33 with timings at or under the T-102 baseli
 `/leaders`, `/orgs`, `/compare` and one organization page. (Started while T-702 #64 waits on the owner: it adds
 an ops script only, no page change.)
 
-### T-707 Release refresh — `ready` after T-706 (risk low)
+### T-707 Release refresh — `done` (release #68 merged by the owner 2026-12-12; Production `dpl_8QHdD2BfnrjH3dEYfivHYBiq5vwr` checked 12/12)
 Re-run `scripts/promotion-check.ts` on the final staging commit; update release PR #58's body with the report and
 the list of user-visible changes since `main`. The owner sets Production env vars and merges; the agent then runs
 T-702's check against Production and records the result in PROJECT_STATUS.md.
@@ -306,6 +306,25 @@ verdict **ready-for-owner**, no ⛔ items — verify:preview 33/33 (`dpl_69pLi8T
 `eafb38a0abe8`), no merge halt, `main` `906799a` is an ancestor (19 commits to promote). Left: 👤 items only — the
 owner opens and merges the staging → main release PR (Production env vars, protection, plan as listed by the check);
 afterwards the agent runs `node --import tsx scripts/verify-production.ts` and records the result here.
+
+### T-709 AFL organizations from MiLB affiliate rosters — `done` (PR #69, merged by the owner 2026-12-12; org-page wording #74)
+Measured 2026-12-11 on snapshot `eafb38a0abe8`: 215 of 256 AFL players show "Organization unresolved" because the
+AFL roster source leaves the organization empty. 196 of them have same-season MiLB roster observations that all name
+one MLB organization (7 name two — trades — and 12 have none). The AFL loader now adds `affiliateOrganizationId` for
+exactly those players (`src/services/afl/affiliate-org.ts`); the read model uses it only when the AFL roster names no
+organization (`organizationSource: "milb-affiliate"`), and the profile link says where it came from. Statistics are
+untouched (no cross-level blending). Acceptance: unit tests; Preview profile of an affected player names the org.
+Verified 2026-12-11 on PR #69's Preview `dpl_C9YkyYKjiP1rEp8LvEHVe7jRyiHF` (33/33, snapshot `f3c0f491…`): an affected AFL
+profile names its MLB organization with the affiliate-roster note. Merge after release PR #68 so the release contents stay fixed.
+
+### T-710 Leaders Org column — `done` (PR #75, guarded merge 2026-12-12)
+Every leaders board shows the player's MLB organization (affiliate-roster note for AFL players, T-709); board tracks
+are at least 360px so no board scrolls sideways at 1366px (0 of 14 measured) and the page fits a 375px phone.
+
+### T-711 Compare: add players by name search — `done` (PR #76, guarded merge 2026-12-12)
+The compare page's "Add a player" box is the header typeahead limited to the comparison's level; a pick is resolved
+server-side (`addKey` → `resolveNameKey`) and redirected to the canonical `ids` URL. Pasting a profile link still
+works without JavaScript. Tests: compare 25/25, navigation e2e step (keyboard pick).
 
 ## Milestone 5–6 — Data breadth and launch (owner-gated)
 
@@ -335,13 +354,21 @@ fast-forward, merge halt, range notes (migration 0004 is not read by the site; t
 `PT_DATA_SOURCE=snapshot` on Production), and lists owner-only items (env, protection, plan, approval, licensing).
 Never merges, deploys or reads environment variables. Recognizes D-033 (private Production accepted).
 ### T-601 Data licensing — `blocked` (legal decision; hard launch blocker)
+### T-604 Licence-readiness site changes — `done` (PR #73, merged by the owner 2026-12-12)
+Prepares the site for the MLBAM permission request (docs/LICENSING-OUTREACH.md §5): footer attribution to MLB Advanced
+Media and a non-affiliation notice on every page; `/legal` (data source, terms of use: no scraping/bulk reuse/betting,
+privacy, corrections and removal), in the sitemap and CDN-cached like `/data`; full birth dates shown only for players
+18 or older on the level's as-of date (age only for minors); a MiLB.com link. Owner items: publish a corrections
+contact (`CORRECTIONS_CONTACT`, src/lib/site-notices.ts) and replace the attribution wording with MLBAM's once agreed.
+Not done: per-player links to official MiLB.com profiles need the MLB person ID in the read model, which today keeps
+provider IDs inside `source_identities` (owner decision).
 ### T-602 Privacy notice + retention, error monitoring, production verification — `blocked` on T-601
 
 ## Known bugs / debt (tracked here, fix through tasks above)
 
 - Momentum golden test macOS-only failure (CI/Linux canonical, documented: T-305).
-- `verify:preview --sha <short sha>` waits until `--wait-minutes` runs out (deployment lookup matches the full sha only);
-  pass the full 40-character sha. `merge:staging` already does. Fix: resolve or refuse short shas (trusted file: owner merges).
+- ~~`verify:preview --sha <short sha>` waited until `--wait-minutes` ran out~~ — fixed on `claude/verify-short-sha`: short
+  hex shas are expanded with local git, anything else is refused (`fullCommitSha`, tested). Owner merges (trusted file).
 - `scripts/site-data.test.ts` "watchdog: a connection that keeps trickling…" is timing-sensitive: failed once in a loaded local full `npm test` run (2026-11-25), passed 3/3 alone. Watch in CI; harden its timing margins if it recurs (never loosen what it asserts).
 - Snapshot loaders have no ORDER BY. Resolved at export (branch `claude/snapshot-row-order`): rows are written in one
   canonical order, so the same data always gives the same files and snapshot id; a test shows that no view model,

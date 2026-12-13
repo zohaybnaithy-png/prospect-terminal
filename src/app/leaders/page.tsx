@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeading, SectionTitle } from "@/components/ui/primitives";
 import { DataTable } from "@/components/ui/data-table";
 import { PlayerLink } from "@/components/ui/entity-links";
-import { AflTeamLink } from "@/components/afl/links";
+import { AflOrganizationLink, AflTeamLink } from "@/components/afl/links";
 import { AflDataNotice } from "@/components/afl/data-notice";
 import { LevelNav } from "@/components/levels/level-nav";
 import { LevelFallbackNotice } from "@/components/levels/level-fallback";
@@ -130,6 +130,16 @@ function Board({
           { key: "rank", label: "#", numeric: true, render: (e) => e.rank },
           { key: "player", label: "Player", render: (e) => <PlayerLink player={{ id: e.playerId, name: e.name }} level={level} /> },
           { key: "team", label: "Team", render: (e) => (e.team ? <AflTeamLink team={e.team} level={level} /> : "—") },
+          {
+            key: "org",
+            label: "Org",
+            render: (e) =>
+              e.organization ? (
+                <AflOrganizationLink organization={e.organization} fromAffiliates={e.organizationSource === "milb-affiliate"} />
+              ) : (
+                "—"
+              ),
+          },
           { key: "value", label: board.label, numeric: true, render: (e) => <strong>{e.value}</strong> },
           { key: "sample", label: "Sample", numeric: true, render: (e) => e.sample },
         ]}

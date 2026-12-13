@@ -586,6 +586,19 @@ describe("player comparison", () => {
       // Removing a player is a plain link back to the one-player state.
       await clickTo(t, t.page.getByRole("link", { name: `Remove ${names[1]} from the comparison` }), (x) => x.searchParams.get("ids") === ids[0]);
       assert.match((await main()) ?? "", /Add at least 2 players/);
+
+      // With JavaScript the same input is a name search at this level: pick a suggestion by keyboard.
+      await t.page.fill("#compare-add", names[1]);
+      await t.page.locator("form.compare-add [role=option]").first().waitFor();
+      await t.page.press("#compare-add", "ArrowDown");
+      await Promise.all([
+        t.page.waitForURL((x) => (x.searchParams.get("ids") ?? "").split(",").length === 2 && !x.searchParams.has("addKey")),
+        t.page.press("#compare-add", "Enter"),
+      ]);
+      await t.page.waitForLoadState("networkidle");
+      const picked = await t.page.locator("table.compare-table thead th.compare-player a.player-name").allTextContents();
+      assert.equal(picked.length, 2, "the picked player joined the comparison");
+      assert.deepEqual(picked.map((c) => c.trim()), names);
       assert.deepEqual([...t.errors], []);
     } finally {
       await t.ctx.close();

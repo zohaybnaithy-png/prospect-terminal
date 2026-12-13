@@ -139,6 +139,11 @@ export interface AflPlayerContext {
   rosterStatus: string | null;
   /** "roster" when from a source roster observation, "game-lines" when inferred from box scores. */
   teamSource: "roster" | "game-lines" | null;
+  /**
+   * "roster": the source roster observation names it. "milb-affiliate": the roster does not, and
+   * every same-season MiLB affiliate roster observation names this one (AFL only, affiliate-org.ts).
+   */
+  organizationSource?: "roster" | "milb-affiliate";
 }
 
 /** Same ordering as currentStint: latest observation first, ties by team id. */
@@ -171,27 +176,34 @@ function contextIndex(
 }
 
 function playerContext(
-  playerId: string,
+  player: Pick<AflPlayer, "id" | "affiliateOrganizationId">,
   maps: {
     teams: Map<string, AflTeam>;
     organizations: Map<string, AflOrganization>;
   },
   index: ReturnType<typeof contextIndex>,
 ): AflPlayerContext {
-  const stint = index.stints.get(playerId);
+  const stint = index.stints.get(player.id);
+  const rosterOrg = stint?.organizationId ? (maps.organizations.get(stint.organizationId) ?? null) : null;
+  const affiliateOrg = player.affiliateOrganizationId
+    ? (maps.organizations.get(player.affiliateOrganizationId) ?? null)
+    : null;
+  const org = rosterOrg
+    ? { organization: rosterOrg, organizationSource: "roster" as const }
+    : affiliateOrg
+      ? { organization: affiliateOrg, organizationSource: "milb-affiliate" as const }
+      : { organization: null };
   if (stint)
     return {
       team: maps.teams.get(stint.teamId) ?? null,
-      organization: stint.organizationId
-        ? (maps.organizations.get(stint.organizationId) ?? null)
-        : null,
+      ...org,
       rosterStatus: stint.rosterStatus,
       teamSource: "roster",
     };
-  const teamId = index.lastTeam.get(playerId)?.teamId ?? null;
+  const teamId = index.lastTeam.get(player.id)?.teamId ?? null;
   return {
     team: teamId ? (maps.teams.get(teamId) ?? null) : null,
-    organization: null,
+    ...org,
     rosterStatus: null,
     teamSource: teamId ? "game-lines" : null,
   };
@@ -229,7 +241,7 @@ export function buildPlayerRows(
         name: p.name,
         position: displayPosition(p),
         age: p.birthDate && asOf ? ageOn(p.birthDate, asOf) : null,
-        ...playerContext(p.id, maps, index),
+        ...playerContext(p, maps, index),
         batting: b?.length ? aggregateBatting(b) : null,
         pitching: pi?.length ? aggregatePitching(pi) : null,
       };
@@ -498,7 +510,7 @@ export function playerProfile(
     name: player.name,
     position: displayPosition(player),
     age: player.birthDate && asOf ? ageOn(player.birthDate, asOf) : null,
-    ...playerContext(player.id, { teams, organizations }, ownIndex),
+    ...playerContext(player, { teams, organizations }, ownIndex),
     batting: windows.season.batting,
     pitching: windows.season.pitching,
   };
