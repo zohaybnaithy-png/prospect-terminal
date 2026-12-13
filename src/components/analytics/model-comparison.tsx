@@ -62,26 +62,28 @@ export function ModelComparisonView({ cmp }: { cmp: ModelComparison }) {
     <>
       <section className="page-section">
         <h3 className="table-title">Agreement between candidates</h3>
-        <table className="data-table compact-table">
-          <thead>
-            <tr>
-              <th scope="col">Pair</th>
-              <th scope="col">Role</th>
-              <th scope="col" className="numeric">Spearman ρ</th>
-              <th scope="col" className="numeric">Shared top-20</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cmp.agreement.map((a) => (
-              <tr key={`${a.a}-${a.b}-${a.role}`}>
-                <td>{MOMENTUM_MODELS[a.a].label} vs {MOMENTUM_MODELS[a.b].label}</td>
-                <td>{a.role}</td>
-                <td className="numeric">{a.spearman === null ? "—" : a.spearman.toFixed(2)}</td>
-                <td className="numeric">{a.topOverlap}</td>
+        <ScrollRegion label="Agreement between candidates">
+          <table className="data-table compact-table">
+            <thead>
+              <tr>
+                <th scope="col">Pair</th>
+                <th scope="col">Role</th>
+                <th scope="col" className="numeric">Spearman ρ</th>
+                <th scope="col" className="numeric">Shared top-20</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {cmp.agreement.map((a) => (
+                <tr key={`${a.a}-${a.b}-${a.role}`}>
+                  <td>{MOMENTUM_MODELS[a.a].label} vs {MOMENTUM_MODELS[a.b].label}</td>
+                  <td>{a.role}</td>
+                  <td className="numeric">{a.spearman === null ? "—" : a.spearman.toFixed(2)}</td>
+                  <td className="numeric">{a.topOverlap}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
       </section>
       {cmp.models.map(({ model, hitters, pitchers }) => (
         <section key={model.id} className="page-section model-section">
