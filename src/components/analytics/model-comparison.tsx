@@ -8,7 +8,7 @@ import { ScrollRegion } from "@/components/ui/scroll-region";
 function EntryTable({ title, entries }: { title: string; entries: ComparisonEntry[] }) {
   return (
     <>
-      <h4 className="table-title">{title}</h4>
+      <h3 className="table-title">{title}</h3>
       {entries.length ? (
         <ScrollRegion label={title}>
           <table className="data-table compact-table">
@@ -61,7 +61,7 @@ export function ModelComparisonView({ cmp }: { cmp: ModelComparison }) {
   return (
     <>
       <section className="page-section">
-        <h3 className="table-title">Agreement between candidates</h3>
+        <h2 className="table-title">Agreement between candidates</h2>
         <ScrollRegion label="Agreement between candidates">
           <table className="data-table compact-table">
             <thead>
@@ -87,7 +87,7 @@ export function ModelComparisonView({ cmp }: { cmp: ModelComparison }) {
       </section>
       {cmp.models.map(({ model, hitters, pitchers }) => (
         <section key={model.id} className="page-section model-section">
-          <h3>{model.label}</h3>
+          <h2>{model.label}</h2>
           <p className="table-note">
             {model.description} Hitter weights:{" "}
             {Object.entries(model.hitter).map(([k, v]) => `${k} ${v}`).join(", ")}. Pitcher weights:{" "}
