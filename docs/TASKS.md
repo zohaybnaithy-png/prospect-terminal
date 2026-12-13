@@ -342,7 +342,12 @@ apply. Then: completeness check vs box scores (read-only), read-only preview, ap
 ### T-504 Season-totals completeness check — `done`
 `scripts/season-totals-check.ts` and `src/ingestion/season-totals-check.ts`, with unit tests. Six level-seasons (every
 level, 2012–2023) pass under the D-031 reconciliation rule; see `docs/reports/season-totals-completeness-2026.md`.
-### T-505 Season-totals load on the Neon test branch — `needs-approval` (owner runs; the agent has no database credential)
+### T-505 Season-totals load on the Neon test branch — `done` (owner approved 2026-12-13)
+Migration 0004 applied; read-only preview of every season (156k records; one issue); apply: MiLB 2012–2019, 2021 and
+MLB 2013–2026, 23 seasons, one transaction each, 114,001 rows written. 2012 MiLB applied with `--accept-quarantine`:
+one AAA pitching line (MLB person 529900) has no person record in the provider's 2012 data, so it is quarantined, not
+guessed. Re-preview of 2016 after the apply: 0 inserts, 0 updates (replay-safe). Reports in ~/pt-runs/totals-*.json.
+The site does not read these tables yet; the real Grade validation run (T-409) can now use them.
 Run in order, reporting after each step:
 1. Migration 0004 on the test branch (additive, two new tables).
 2. A read-only preview of every season: MiLB 2012–2019 and 2021, MLB 2013–2026.
