@@ -8,7 +8,7 @@ import { ScrollRegion } from "@/components/ui/scroll-region";
 function EntryTable({ title, entries }: { title: string; entries: ComparisonEntry[] }) {
   return (
     <>
-      <h4 className="table-title">{title}</h4>
+      <h3 className="table-title">{title}</h3>
       {entries.length ? (
         <ScrollRegion label={title}>
           <table className="data-table compact-table">
@@ -61,31 +61,33 @@ export function ModelComparisonView({ cmp }: { cmp: ModelComparison }) {
   return (
     <>
       <section className="page-section">
-        <h3 className="table-title">Agreement between candidates</h3>
-        <table className="data-table compact-table">
-          <thead>
-            <tr>
-              <th scope="col">Pair</th>
-              <th scope="col">Role</th>
-              <th scope="col" className="numeric">Spearman ρ</th>
-              <th scope="col" className="numeric">Shared top-20</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cmp.agreement.map((a) => (
-              <tr key={`${a.a}-${a.b}-${a.role}`}>
-                <td>{MOMENTUM_MODELS[a.a].label} vs {MOMENTUM_MODELS[a.b].label}</td>
-                <td>{a.role}</td>
-                <td className="numeric">{a.spearman === null ? "—" : a.spearman.toFixed(2)}</td>
-                <td className="numeric">{a.topOverlap}</td>
+        <h2 className="table-title">Agreement between candidates</h2>
+        <ScrollRegion label="Agreement between candidates">
+          <table className="data-table compact-table">
+            <thead>
+              <tr>
+                <th scope="col">Pair</th>
+                <th scope="col">Role</th>
+                <th scope="col" className="numeric">Spearman ρ</th>
+                <th scope="col" className="numeric">Shared top-20</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {cmp.agreement.map((a) => (
+                <tr key={`${a.a}-${a.b}-${a.role}`}>
+                  <td>{MOMENTUM_MODELS[a.a].label} vs {MOMENTUM_MODELS[a.b].label}</td>
+                  <td>{a.role}</td>
+                  <td className="numeric">{a.spearman === null ? "—" : a.spearman.toFixed(2)}</td>
+                  <td className="numeric">{a.topOverlap}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
       </section>
       {cmp.models.map(({ model, hitters, pitchers }) => (
         <section key={model.id} className="page-section model-section">
-          <h3>{model.label}</h3>
+          <h2>{model.label}</h2>
           <p className="table-note">
             {model.description} Hitter weights:{" "}
             {Object.entries(model.hitter).map(([k, v]) => `${k} ${v}`).join(", ")}. Pitcher weights:{" "}

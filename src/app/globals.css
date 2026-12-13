@@ -1431,7 +1431,7 @@ a.reset-button {
   background: #226c6e;
   border-color: #226c6e;
 }
-.model-section h3 {
+.model-section h2 {
   font-size: 18px;
 }
 @media (max-width: 760px) {
