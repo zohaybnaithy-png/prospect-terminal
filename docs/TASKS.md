@@ -352,7 +352,10 @@ Run in order, reporting after each step:
 1. Migration 0004 on the test branch (additive, two new tables).
 2. A read-only preview of every season: MiLB 2012–2019 and 2021, MLB 2013–2026.
 3. The apply, with explicit approval.
-### T-502 In-season automatic refresh — `needs-approval` (Vercel deploy hook + scheduler secret)
+### T-502 In-season automatic refresh — `in-review` (approved by the owner 2026-12-13; branch `claude/t502-refresh-redeploy`)
+GitHub Actions schedule (10:20/16:20 UTC) → `refresh:data --apply` → Vercel deploy hook only when rows changed
+(`src/ingestion/refresh/redeploy.ts`, `scripts/refresh-redeploy.ts`, tests). Inert until the owner adds the secrets
+and variable in docs/DATA-REFRESH.md "Scheduled refresh on GitHub Actions". Owner merges (`.github/`).
 ### T-603 Promotion check staging → main — `done` (PR #57, merged 2026-12-07; staging `182d76e` verified 33/33; release PR #58 opened with its report)
 Read-only `scripts/promotion-check.ts` (+ support, tests) for RELEASE_CHECKLIST.md C: verifies the staging commit,
 fast-forward, merge halt, range notes (migration 0004 is not read by the site; the build guard needs

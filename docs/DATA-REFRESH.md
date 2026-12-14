@@ -172,6 +172,32 @@ removes even that, at the cost of another machine to run.
 The running web server picks up new data by itself: a one-row `ingestion_runs` probe at most once a
 minute reloads changed levels in the background (docs/DEPLOYMENT.md).
 
+## Scheduled refresh on GitHub Actions (T-502, the Vercel architecture)
+
+The site is served from a build-time snapshot, so new data reaches users only through a new deployment.
+`.github/workflows/data-refresh.yml` runs at 10:20 and 16:20 UTC:
+
+1. `refresh:data --apply` with the usual lock, retries, season windows and write-target guard. Outside the MiLB
+   (03-20..10-05) and AFL (10-03..11-25) windows it reports `nothing-due` and touches nothing.
+2. `scripts/refresh-redeploy.ts` reads the job record and calls the Vercel deploy hook **only** if the job was
+   applied, succeeded (`ok` / `ok-with-quarantine`) and changed at least one row (`redeployDecision`). The hook
+   URL must be `https://api.vercel.com/v1/integrations/deploy/…` (`isVercelDeployHook`), so the secret can never
+   be sent elsewhere. The hook builds `main`, i.e. Production; the build re-exports the snapshot.
+3. The job record (no credentials) is kept as a workflow artifact for 30 days.
+
+It does nothing until the owner configures it (repository → Settings → Secrets and variables → Actions):
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `INGESTION_DATABASE_URL` | Writer connection string for the database Production reads |
+| Variable | `PT_WRITE_TARGET_ENDPOINT` | That database's Neon endpoint id (`ep-…`); the guard refuses any other |
+| Secret | `VERCEL_DEPLOY_HOOK_URL` | Vercel → Project → Settings → Git → Deploy Hooks → create one for branch `main` |
+| Secret (optional) | `PT_REFRESH_PING_URL` | Dead-man's switch, e.g. a healthchecks.io check |
+
+Then run it once by hand (Actions → Data refresh → Run workflow): off-season it should report `nothing-due` and
+`{"redeploy":false,…}`. Scheduled workflows run only from the default branch and never for pull requests or forks.
+Public repository: Actions minutes are free. Pause it with Actions → Data refresh → Disable workflow.
+
 ## Not covered
 
 - Never run against the live MLB Stats API or Neon in this phase (no credentials in the build
