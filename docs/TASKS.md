@@ -376,6 +376,14 @@ Not done: per-player links to official MiLB.com profiles need the MLB person ID 
 provider IDs inside `source_identities` (owner decision).
 ### T-602 Privacy notice + retention, error monitoring, production verification — `blocked` on T-601
 
+### T-801 Player moves (transactions) — `needs-approval` (rights: T-601; docs/NEWS-AND-TRACKING.md §1 A)
+Ingest MLB Stats API transactions (promotions, assignments, injured list, releases) as a normalized record; show a
+"Moves" list on profiles, org pages and the home page. No article text.
+
+### T-802 Tracking data for tracked parks — `needs-approval` (rights + analytics sign-off; NEWS-AND-TRACKING.md §2)
+Per player-game tracking aggregates (exit velocity, launch angle, pitch velocity/spin) where the feed has them
+(Triple-A, most FSL, part of the AFL); raw values and level-relative percentiles only; "not tracked" elsewhere.
+
 ## Known bugs / debt (tracked here, fix through tasks above)
 
 - Momentum golden test macOS-only failure (CI/Linux canonical, documented: T-305).
