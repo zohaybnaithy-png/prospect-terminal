@@ -3,6 +3,7 @@
 Last updated: 2026-12-12. Read this first, then docs/TASKS.md.
 
 ## Current state
+- 2026-12-13: MLB licensing request (T-601): mlbamsponsorship@mlb.com bounced (rejects outside mail); resend to Licensing_PublishingDepartment@mlb.com and/or call 212-485-3444. Corrections contact published on /legal (#86). T-502 merged (#84): owner adds the secrets and deploy hook before the 2027 season.
 - 2026-12-13: owner approved past seasons (T-505) and 2027 auto-refresh (T-502). T-505 done: 114,001 season-total rows (MiLB 2012–2019, 2021; MLB 2013–2026) on the Neon test branch, one quarantined 2012 row. T-502 built in #84 (owner merges, then adds the secrets/deploy hook before the 2027 season).
 - 2026-12-13: release #81 (staging fe7406b → main a29ca22) merged by the owner; Production dpl_C8mSHPWBSFNmX5RUoPRTYCCZr6wL, verify-production 12/12 (rollback target dpl_8QHdD2BfnrjH3dEYfivHYBiq5vwr). main back-merged (#82, guarded). Quality sweep (375px, basic accessibility, keyboard, bad-value scan of ~90 pages): two findings, both /analytics/models, fixed in #83.
 - 2026-12-12: owner merged #72 (D-035 gate exceptions), #70 and #71. Guarded merges (no owner click): #74 org-page wording, #75 leaders Org column (T-710), #76 compare name search (T-711). Owner merged #73 (T-604 licence-readiness notices, /legal) and #79 (home spacing). All on staging; next release (staging → main) carries #69, #73–#79.

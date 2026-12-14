@@ -39,7 +39,7 @@ for a quote and its MiLB coverage at the same time, so you have a fallback and a
 MLB publishes **no data-licensing or API desk**. These are the published entry points (from
 mlb.com's *About MLB* page, 2026-12-12), best first:
 
-1. **Sponsorships and Affiliate Relations / licensing intake**: `mlbamsponsorship@mlb.com`,
+1. **Sponsorships and Affiliate Relations / licensing intake**: `mlbamsponsorship@mlb.com` (**bounced 2026-12-14**: 550 5.4.1, rejects outside mail; use the phone or `Licensing_PublishingDepartment@mlb.com`, the consumer-product licensing inbox on the same page, asking to be routed),
    212-485-3444, Major League Baseball, 1271 Avenue of the Americas, New York, NY 10020. It is the
    general business-inquiry door; ask them to **route you to whoever handles MLBAM data / Stats API
    licensing**.

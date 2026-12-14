@@ -362,6 +362,11 @@ fast-forward, merge halt, range notes (migration 0004 is not read by the site; t
 `PT_DATA_SOURCE=snapshot` on Production), and lists owner-only items (env, protection, plan, approval, licensing).
 Never merges, deploys or reads environment variables. Recognizes D-033 (private Production accepted).
 ### T-601 Data licensing — `blocked` (legal decision; hard launch blocker)
+2026-12-13/14: the owner emailed the permission request (docs/LICENSING-OUTREACH.md §7, with the one-page overview and
+screenshots) to mlbamsponsorship@mlb.com, the address MLB.com's About page lists, but it bounced (550 5.4.1 recipient
+rejected: the inbox does not accept outside mail). Next: the same request to Licensing_PublishingDepartment@mlb.com,
+asking for routing, and/or a call to 212-485-3444. Follow up ~10 business days after a delivered email. Keep every
+reply in writing.
 ### T-604 Licence-readiness site changes — `done` (PR #73, merged by the owner 2026-12-12)
 Prepares the site for the MLBAM permission request (docs/LICENSING-OUTREACH.md §5): footer attribution to MLB Advanced
 Media and a non-affiliation notice on every page; `/legal` (data source, terms of use: no scraping/bulk reuse/betting,
