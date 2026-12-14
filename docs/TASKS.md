@@ -326,7 +326,7 @@ The compare page's "Add a player" box is the header typeahead limited to the com
 server-side (`addKey` → `resolveNameKey`) and redirected to the canonical `ids` URL. Pasting a profile link still
 works without JavaScript. Tests: compare 25/25, navigation e2e step (keyboard pick).
 
-### T-712 Visual polish without licensed imagery — `ready` (risk low; owner asked 2026-12-14)
+### T-712 Visual polish without licensed imagery — `in-review` (branch `claude/t712-visual-polish`; owner asked 2026-12-14)
 Owner wants more visual "pop". Team logos and player headshots need written permission (club/MLB trademarks; MLBAM
 photo copyright; MLBPA group licensing for likeness) and the T-601 request promises "no logos", so this task uses
 **no logos, club colors, wordmarks or photos** of any kind (headshots are a question for the T-601 thread once MLB
@@ -345,6 +345,11 @@ and extend that rather than duplicating it.
   JavaScript (server-rendered SVG/CSS, not client-only charts).
 Acceptance: screenshots before/after at 1366px and 375px; axe 0 violations on changed routes; e2e for changed pages;
 client JS and directory page size measured against the baseline; qa-engineer review.
+Built (audit: profiles already had percentile bars and the full Trend chart, so those were not duplicated):
+initials avatar on the profile header, compare columns and typeahead suggestions; position and bats/throws chips in
+the profile context line (B/T moved out of the bio line); a server-rendered SVG sparkline of the 14-day Momentum
+timeline in the profile's Momentum panel (the model's own points, fixed ±100 scale, `role="img"` with a text summary);
+percentile bars beside the compare table's percentile numbers. Directory and leaders rows unchanged (no payload added).
 
 ## Milestone 5–6 — Data breadth and launch (owner-gated)
 

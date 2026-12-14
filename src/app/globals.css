@@ -2874,3 +2874,91 @@ ul.compare-notices {
   font-size: 12px;
   font-weight: 700;
 }
+
+/* T-712 visual polish: neutral markers only — no logos, club colours or photos (T-601). */
+.player-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.player-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #9fbcb8;
+  border-radius: 50%;
+  background: #eef5f3;
+  color: var(--link);
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  line-height: 1;
+  user-select: none;
+}
+.player-avatar-sm {
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+}
+.player-avatar-md {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.player-avatar-lg {
+  width: 40px;
+  height: 40px;
+  font-size: 15px;
+}
+.chip {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+}
+.momentum-sparkline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 8px 0 4px;
+}
+.momentum-sparkline svg {
+  display: block;
+  overflow: visible;
+}
+.spark-zero {
+  stroke: #cbd5d4;
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+.spark-line {
+  fill: none;
+  stroke: #3d8587;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.spark-last {
+  fill: var(--link);
+}
+.compare-player > .player-avatar {
+  display: inline-flex;
+  margin-bottom: 3px;
+}
+.compare-pct-bar {
+  width: 100%;
+  min-width: 56px;
+  max-width: 120px;
+  margin: 3px 0 0 auto;
+}
+.typeahead-list li > .player-avatar {
+  align-self: center;
+}
+.typeahead-list li > .typeahead-name {
+  margin-right: auto;
+}
