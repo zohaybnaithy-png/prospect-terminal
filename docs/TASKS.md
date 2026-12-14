@@ -326,6 +326,26 @@ The compare page's "Add a player" box is the header typeahead limited to the com
 server-side (`addKey` → `resolveNameKey`) and redirected to the canonical `ids` URL. Pasting a profile link still
 works without JavaScript. Tests: compare 25/25, navigation e2e step (keyboard pick).
 
+### T-712 Visual polish without licensed imagery — `ready` (risk low; owner asked 2026-12-14)
+Owner wants more visual "pop". Team logos and player headshots need written permission (club/MLB trademarks; MLBAM
+photo copyright; MLBPA group licensing for likeness) and the T-601 request promises "no logos", so this task uses
+**no logos, club colors, wordmarks or photos** of any kind (headshots are a question for the T-601 thread once MLB
+answers). Presentation only: no new statistics, no methodology change, every value from the existing snapshot/views.
+Start with a short audit of what already exists (profile percentiles, fingerprint, performance map, compare table)
+and extend that rather than duplicating it.
+- **Player marker:** an initials avatar (neutral gray/restrained teal, not derived from team colors) on profiles,
+  compare columns and the header typeahead; decorative (`aria-hidden`), name stays the accessible text.
+- **Badges/chips:** level, position (or role) and bats/throws as compact chips on profile headers and directory rows;
+  organization/team as a neutral text abbreviation chip.
+- **Percentile bars:** inline horizontal bars beside the percentile numbers that already exist (profile percentiles,
+  compare), same-level only; colour scale must pass contrast and not be the only signal (number stays visible).
+- **Sparklines:** a small rolling-window trend on profiles (and leaders/directory only if payload stays within ~5% of
+  the T-102 baseline), drawn from windows already in the snapshot; no new aggregation.
+- Keep the light, dense Savant/FanGraphs style (no gradients, glow, large cards); works at 375px and without
+  JavaScript (server-rendered SVG/CSS, not client-only charts).
+Acceptance: screenshots before/after at 1366px and 375px; axe 0 violations on changed routes; e2e for changed pages;
+client JS and directory page size measured against the baseline; qa-engineer review.
+
 ## Milestone 5–6 — Data breadth and launch (owner-gated)
 
 ### T-501 Prior seasons ingestion — `needs-approval` (live ingestion + Neon capacity)
