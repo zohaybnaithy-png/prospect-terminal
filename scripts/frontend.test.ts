@@ -11,7 +11,7 @@ import type { LevelId } from "../src/services/players/levels";
 import { formatMetric, metricDefinition } from "../src/analytics/metrics";
 import { persistenceLabel } from "../src/analytics/persistence";
 import { analyticsContextFor, mapSets, playerAnalyticsView, requestContext, riserSets } from "../src/analytics/views";
-import { createAnalyticsContext, momentum, playerTimeline } from "../src/analytics/engine";
+import { createAnalyticsContext, fingerprint, momentum, playerTimeline, qualifiedMomentum, qualifiedScores } from "../src/analytics/engine";
 import { DEFAULT_MOMENTUM_MODEL } from "../src/analytics/config";
 import {
   mapPointsView,
@@ -633,5 +633,35 @@ describe("profile analytics do not grow the shared per-snapshot caches", () => {
     assert.equal(shared.momentumCache.has("mine"), false);
     assert.equal(req.ds, shared.ds);
     assert.equal(req.scaleCache, shared.scaleCache);
+  });
+
+  test("profiles share the qualified Momentum ranking; every fingerprint is unchanged", () => {
+    // A cold shared context, as on a fresh snapshot-mode server (no warm-up).
+    const snapshot = trajectorySnapshot();
+    const shared = analyticsContextFor(snapshot);
+    const views = snapshot.players.map((p) => playerAnalyticsView(snapshot, p.id));
+    const reference = createAnalyticsContext(snapshot);
+    snapshot.players.forEach((p, i) => {
+      for (const r of views[i].roles)
+        assert.deepEqual(r.fingerprint, fingerprint(reference, p.id, r.role, "14d", DEFAULT_MOMENTUM_MODEL));
+    });
+    assert.ok(views.some((v) => v.roles.some((r) => r.fingerprint.momentum.percentile !== null)));
+    // The ranking was computed once into the shared context, and request contexts reuse it.
+    const key = `hitter|14d|${DEFAULT_MOMENTUM_MODEL}`;
+    const cached = shared.qualifiedScoreCache.get(key);
+    assert.ok(cached && cached.length > 0);
+    assert.equal(requestContext(shared).qualifiedScoreCache, shared.qualifiedScoreCache);
+    assert.equal(qualifiedScores(requestContext(shared), "hitter", "14d", DEFAULT_MOMENTUM_MODEL), cached);
+    assert.ok(shared.qualifiedScoreCache.size <= 2 * MOMENTUM_WINDOW_IDS.length * 3, "bounded: role × window × model");
+  });
+
+  test("qualifiedScores is exactly the scores of qualifiedMomentum, in order", () => {
+    const ctx = createAnalyticsContext(trajectorySnapshot());
+    for (const role of ["hitter", "pitcher"] as const)
+      for (const w of MOMENTUM_WINDOW_IDS)
+        assert.deepEqual(
+          qualifiedScores(ctx, role, w, DEFAULT_MOMENTUM_MODEL),
+          qualifiedMomentum(createAnalyticsContext(trajectorySnapshot()), role, w, DEFAULT_MOMENTUM_MODEL).map((m) => m.score),
+        );
   });
 });
