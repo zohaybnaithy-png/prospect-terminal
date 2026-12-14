@@ -14,7 +14,7 @@ export const NOT_AFFILIATED =
  * Contact for corrections and removal requests. Null until the owner publishes an address; the
  * Terms & privacy page then says one will be added before a public launch (never a placeholder).
  */
-export const CORRECTIONS_CONTACT: string | null = null;
+export const CORRECTIONS_CONTACT: string | null = "zohayb.naithy@gmail.com";
 
 /** Below this age a player's full birth date is not shown; only the age is (privacy, minors). */
 export const BIRTH_DATE_MIN_AGE = 18;
