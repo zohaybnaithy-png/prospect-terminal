@@ -68,6 +68,8 @@ class ReadThroughMap<K, V> extends Map<K, V> {
  * memory. A request-scoped context reuses the shared caches (the warm-up's current-date results,
  * the scale tables) but keeps its own additions, which are garbage once the response is built.
  * Results are identical: these caches are pure memoization of deterministic functions.
+ * `qualifiedScoreCache` is deliberately shared (spread, not wrapped): it holds at most 18 small
+ * score lists per snapshot, and without it each profile recomputed the whole level's Momentum.
  */
 export function requestContext(ctx: AnalyticsContext): AnalyticsContext {
   return {
