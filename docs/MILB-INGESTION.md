@@ -134,3 +134,21 @@ Before the first real apply, on a machine with Stats API access:
 - No scheduler, cursor table or retention policy.
 - The site reads MiLB levels through `src/services/competition` (see README, "Levels"). The staged Neon load procedure is [MILB-NEON-RUNBOOK.md](./MILB-NEON-RUNBOOK.md).
 - Postseason games are excluded by default; spring/fall/exhibition games are always excluded.
+
+## Player moves (T-801)
+
+CLI: `node --import tsx scripts/ingest-moves.ts --season=YYYY [--start=YYYY-MM-DD --end=YYYY-MM-DD] [--apply]`
+(adapter `src/ingestion/sources/moves-stats-api.ts`, table `player_moves`, migration 0005).
+
+- Source: `GET /api/v1/transactions?sportId={11..14}&startDate&endDate`, one request per level (sport names verified
+  at runtime). Rights: the same MLBAM question as the rest of the Stats API data (T-601).
+- One move = one player in one transaction; external id `{transactionId}:{personId}` (source_identities, entity kind
+  `move`). One transaction can name several players, and is listed under every level it touches: identical repeats
+  collapse, different content quarantines. A corrected description updates the same row.
+- Only stored players are kept (`skippedUnknownPlayer` in the report); players are never created from moves.
+  Each club side references a stored team, else a stored organization, else keeps only the provider's club name.
+- Retroactive moves (injured list "retroactive to …") are announced after their effective date and resolve on it; the
+  contract checks the resolution date against the effective date.
+- Read-only preview, 2026-12-14, Neon test branch, season 2026 (01-01..12-14): 24,664 transactions, 23,898 moves,
+  0 issues; 766 moves of players not stored and 2 entries without a player skipped. Not applied (owner approval and
+  migration 0005 first).

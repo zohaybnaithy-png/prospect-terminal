@@ -13,6 +13,7 @@ export const entityKinds = [
   "team",
   "player",
   "game",
+  "move",
 ] as const;
 export type EntityKind = (typeof entityKinds)[number];
 const batting = z
@@ -113,6 +114,32 @@ export const recordSchema = z.discriminatedUnion("kind", [
     height: ref.optional(),
     weight: count.optional(),
   }),
+  /**
+   * A player transaction (T-801): promotion, assignment, injured-list move, release. The provider transaction id is
+   * the external id, so a corrected description updates the same row. Team / organization references are set only
+   * for clubs the database already knows; any other club (complex leagues, independent or foreign teams) keeps
+   * just the provider's display name.
+   */
+  entity("move", {
+    player: ref,
+    season: ref,
+    date,
+    effectiveDate: date.nullable(),
+    resolutionDate: date.nullable(),
+    typeCode: z.string().regex(/^[A-Z]{1,6}$/),
+    typeLabel: z.string().min(1).max(80),
+    description: z.string().min(1).max(600),
+    fromTeam: ref.nullable(),
+    toTeam: ref.nullable(),
+    fromOrganization: ref.nullable(),
+    toOrganization: ref.nullable(),
+    fromName: z.string().min(1).max(120).nullable(),
+    toName: z.string().min(1).max(120).nullable(),
+  })
+    // Retroactive moves (injured list "retroactive to …") are announced after their effective date and resolve on
+    // it, so the resolution is checked against the effective date when there is one.
+    .refine((r) => !r.resolutionDate || r.resolutionDate >= (r.effectiveDate ?? r.date), "Move resolved before it took effect")
+    .refine((r) => !(r.fromTeam && r.fromOrganization) && !(r.toTeam && r.toOrganization), "A move side names both a team and an organization"),
   entity("game", {
     season: ref,
     league: ref.optional(),
