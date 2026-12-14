@@ -183,6 +183,8 @@ function withoutUndefined(v: unknown): unknown {
 export const snapshotsEqual = (a: unknown, b: unknown) => isDeepStrictEqual(withoutUndefined(a), withoutUndefined(b));
 
 const ARRAYS = ["teams", "organizations", "players", "games", "rosterStints", "batting", "pitching"] as const;
+/** Arrays a snapshot may omit (absent = not available for that level; T-801 moves). */
+const OPTIONAL_ARRAYS = ["moves"] as const;
 
 /**
  * The same snapshot with every row array in one canonical order. The database reads have no ORDER BY, so the same data
@@ -194,8 +196,9 @@ const ARRAYS = ["teams", "organizations", "players", "games", "rosterStints", "b
  */
 export function canonicalSnapshot(snapshot: AflSnapshot): AflSnapshot {
   const out = { ...snapshot };
-  for (const key of ARRAYS) {
-    const rows = snapshot[key] as unknown[];
+  for (const key of [...ARRAYS, ...OPTIONAL_ARRAYS]) {
+    const rows = snapshot[key] as unknown[] | undefined;
+    if (rows === undefined) continue;
     const keyed = rows.map((row) => [JSON.stringify(withoutUndefined(row)), row] as const);
     keyed.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
     (out as Record<string, unknown>)[key] = keyed.map(([, row]) => row);
@@ -217,6 +220,10 @@ export function assertSnapshotShape(v: unknown, expectedYear: number): asserts v
   for (const key of ARRAYS) {
     const a = v[key];
     if (!Array.isArray(a) || !a.every(isPlainObject)) throw new SnapshotFormatError(`snapshot.${key} is malformed`);
+  }
+  for (const key of OPTIONAL_ARRAYS) {
+    const a = v[key];
+    if (a !== undefined && (!Array.isArray(a) || !a.every(isPlainObject))) throw new SnapshotFormatError(`snapshot.${key} is malformed`);
   }
   if (v.lastIngestedAt !== null && typeof v.lastIngestedAt !== "string")
     throw new SnapshotFormatError("snapshot.lastIngestedAt is malformed");
