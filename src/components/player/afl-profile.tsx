@@ -6,6 +6,7 @@ import {
   BattingWindowTable,
   PitchingGameLog,
   PitchingWindowTable,
+  MovesTable,
   RosterHistoryTable,
 } from "@/components/afl/profile-tables";
 import {
@@ -435,12 +436,26 @@ export function AflPlayerProfileView({
         <LevelHistory presence={presence} current={level} playerId={player.id} />
       </section>
 
+      <section id="moves" className="page-section">
+        <SectionTitle title={`${snapshot.season.year} moves`} />
+        {profile.moves ? (
+          <>
+            <MovesTable rows={profile.moves} />
+            <p className="table-note">
+              Promotions, assignments, injured-list moves and releases as MLB
+              reports them (MLB Stats API transactions).
+            </p>
+          </>
+        ) : (
+          <p className="table-note">Moves are not available for this level yet.</p>
+        )}
+      </section>
+
       <section id="roster" className="page-section">
         <SectionTitle title="Roster observations" />
         <p className="table-note">
           Source roster observations are participation evidence captured at
-          ingestion time, not dated transactions. Assignment and promotion
-          history is not ingested yet.
+          ingestion time, not dated transactions{profile.moves ? " (see Moves above)" : ""}.
         </p>
         <RosterHistoryTable rows={profile.rosterHistory} level={level} />
       </section>

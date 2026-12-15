@@ -51,6 +51,8 @@ Reading: directory pages are CDN hits; a profile's first render costs 0.2–1.1 
 then serves from the CDN at ~100 ms. Use these as the "before" numbers for T-103 and later performance work.
 
 ## Recent work
+- 2026-12-15: Player moves (T-801), which the owner chose first. Ingestion is #91 (owner merge) and profiles are #92. Migration 0005 and the 2026 apply were done on the Neon test branch with approval: 23,902 moves, 0 issues, and a replay changed nothing. Profiles show a "2026 moves" section; the AFL and databases without the table say "not available".
+- 2026-12-14: Uncached profiles about 2–3× faster: the level's qualified Momentum ranking is computed once per snapshot (#88; Preview first visit 0.26–0.32 s, was 0.35–1.0 s).
 - 2026-12-03: Owner accepted a private Production (D-033). Blockers: Vercel is not building branch pushes (staging 4993e2f unbuilt, merge halt set); then Production env (PT_DATA_SOURCE=snapshot, read-only DATABASE_URL) and the owner-merged staging → main PR. Read-only `scripts/promotion-check.ts` (T-603) reports it.
 - 2026-11-30: Grade calibration rule decided (D-032: ±5 points or the decile's 95% sampling interval), implemented; T-409 done. Synthetic verdict still "no Grade" (calibration for new test players). Real run waits for T-505.
 - 2026-11-30: Grade validation code (T-409): offline pipeline per GRADE-METHOD.md §6–§7 with the synthetic check (planted signal found, null finds nothing). Owner decision needed before the real run: the decile calibration criterion rejects a perfectly calibrated model ≈ 75–80% of the time at these test sizes (§11).

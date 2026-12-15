@@ -22,7 +22,7 @@ import {
   milbSeasonExternalId,
   type MilbLevelId,
 } from "@/domain/levels";
-import type { AflSnapshot } from "./types";
+import type { AflMove, AflSnapshot } from "./types";
 import { decodeColumnarLines } from "./columnar";
 import { soleAffiliateOrganizations } from "./affiliate-org";
 import { timePhase } from "@/db/instrument";
@@ -334,6 +334,10 @@ async function loadSeason(
         .where(inArray(core.players.id, [...playerIds]))
     : [];
 
+  // Moves (T-801): MiLB levels only (moves are keyed to the MiLB season), once migration 0005 created the table.
+  const moves =
+    scope.kind === "milb-level" && playerIds.size ? await loadMoves(tx, season.id, [...playerIds]) : undefined;
+
   const [lastRun] = await tx
     .select({ completedAt: meta.ingestionRuns.completedAt })
     .from(meta.ingestionRuns)
@@ -365,8 +369,39 @@ async function loadSeason(
     })),
     batting,
     pitching,
+    ...(moves ? { moves } : {}),
     lastIngestedAt: lastRun?.completedAt ? iso(lastRun.completedAt) : null,
   };
+}
+
+/**
+ * The season's moves of these players, or undefined when the database has no player_moves table yet (a deployment
+ * built before migration 0005 is applied shows moves as unavailable instead of failing the level).
+ */
+async function loadMoves(tx: ReadTx, seasonId: string, playerIds: string[]): Promise<AflMove[] | undefined> {
+  const { rows } = await tx.execute<{ present: boolean }>(
+    sql`select to_regclass('public.player_moves') is not null as present`,
+  );
+  if (!rows[0]?.present) return undefined;
+  const m = core.playerMoves;
+  return tx
+    .select({
+      id: m.id,
+      playerId: m.playerId,
+      date: m.moveDate,
+      effectiveDate: m.effectiveDate,
+      typeCode: m.typeCode,
+      typeLabel: m.typeLabel,
+      description: m.description,
+      fromTeamId: m.fromTeamId,
+      toTeamId: m.toTeamId,
+      fromOrganizationId: m.fromOrganizationId,
+      toOrganizationId: m.toOrganizationId,
+      fromName: m.fromName,
+      toName: m.toName,
+    })
+    .from(m)
+    .where(and(eq(m.seasonId, seasonId), inArray(m.playerId, playerIds)));
 }
 
 /**

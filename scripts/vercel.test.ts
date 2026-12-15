@@ -254,6 +254,22 @@ describe("1b. snapshot files: integrity", () => {
     await assert.rejects(snapshotSource(dir, 2026).version(), /manifest is missing/);
   });
 
+  test("moves (T-801) round-trip through a level file; absent stays absent; malformed is rejected", () => {
+    const level = fixtureLevels().get("aa")!;
+    const move = {
+      id: "m-1", playerId: level.players[0].id, date: "2026-06-01", effectiveDate: null, typeCode: "ASG", typeLabel: "Assigned",
+      description: "Assigned.", fromTeamId: null, toTeamId: null, fromOrganizationId: null, toOrganizationId: null, fromName: "A", toName: "B",
+    };
+    const roundTrip = (s: AflSnapshot) => {
+      const { entry, file } = encodeLevel("aa", s);
+      return decodeLevel(entry, file!, 2026)!;
+    };
+    assert.deepEqual(roundTrip({ ...level, moves: [move] }).moves, [move]);
+    assert.equal("moves" in roundTrip(level), false, "a snapshot without moves stays without");
+    assert.deepEqual(canonicalSnapshot({ ...level, moves: [{ ...move, id: "m-2" }, move] }).moves!.map((m) => m.id), ["m-1", "m-2"]);
+    assert.throws(() => roundTrip({ ...level, moves: "nope" as never }), /snapshot.moves is malformed/);
+  });
+
   test("a level file that is not a gzip of a packed snapshot is rejected", () => {
     const { entry } = encodeLevel("aa", fixtureLevels().get("aa")!);
     assert.equal(entry.status, "ok");
