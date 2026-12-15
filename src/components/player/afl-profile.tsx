@@ -45,6 +45,8 @@ import { ageVsLevel, formatAgeVsLevel, levelAgeContext } from "@/services/player
 import { similarView } from "@/services/players/similar";
 import { SimilarPlayers } from "@/components/player/similar-players";
 import { showBirthDate } from "@/lib/site-notices";
+import { PlayerAvatar } from "@/components/ui/player-avatar";
+import { MomentumSparkline } from "@/components/analytics/momentum-sparkline";
 
 const windows = ["7d", "14d", "30d", "season"] as const;
 const ROLE_LABEL = { hitter: "Hitting", pitcher: "Pitching" } as const;
@@ -135,12 +137,24 @@ export function AflPlayerProfileView({
             {snapshot.season.name}
             {asOfLabel && (seasonFinal ? ` · season final, stats through ${asOfLabel}` : ` · stats through ${asOfLabel}`)}
           </p>
-          <h1>{player.name}</h1>
+          <div className="player-title">
+            <PlayerAvatar name={player.name} size="lg" />
+            <h1>{player.name}</h1>
+          </div>
           <div className="context-line">
             <span className="level-badge" title={lvl.label}>
               {lvl.short}
             </span>
-            <strong>{row.position}</strong>
+            <strong className="chip" title="Position">{row.position}</strong>
+            {(player.bats || player.throws) && (
+              <span className="chip" title="Bats / throws">
+                <span className="sr-only">Bats </span>
+                {player.bats ?? "—"}
+                <span aria-hidden="true">/</span>
+                <span className="sr-only"> throws </span>
+                {player.throws ?? "—"}
+              </span>
+            )}
             {row.team && <AflTeamLink team={row.team} full level={level} />}
             {row.organization ? (
               <AflOrganizationLink organization={row.organization} full fromAffiliates={row.organizationSource === "milb-affiliate"} />
@@ -197,14 +211,6 @@ export function AflPlayerProfileView({
               >
                 <dt>vs {lvl.short} median</dt>
                 <dd>{formatAgeVsLevel(ageRel)} yr</dd>
-              </div>
-            )}
-            {(player.bats || player.throws) && (
-              <div>
-                <dt>B/T</dt>
-                <dd>
-                  {player.bats ?? "—"}/{player.throws ?? "—"}
-                </dd>
               </div>
             )}
             {player.height && (
@@ -582,6 +588,7 @@ function MomentumPanel({
           <p className="mp-explanation">{m.explanation}</p>
         </div>
       </div>
+      <MomentumSparkline points={view.timelines["14d"].points} />
       {m.status === "ok" && (
         <div className="mp-meters">
           <ConfidenceMeter
