@@ -1,6 +1,7 @@
 import Link from "@/components/ui/app-link";
 import { PlayerLink } from "@/components/ui/entity-links";
 import { ScrollRegion } from "@/components/ui/scroll-region";
+import { PlayerAvatar } from "@/components/ui/player-avatar";
 import type { CompareCell, CompareGroup, ComparePlayer } from "@/services/compare/model";
 import { compareHref } from "@/services/compare/query";
 import type { Role } from "@/analytics/config";
@@ -37,6 +38,7 @@ export function CompareTable({
             </th>
             {players.map((p) => (
               <th scope="col" key={p.id} className="compare-player">
+                {p.name && <PlayerAvatar name={p.name} size="sm" />}
                 {p.name ? (
                   <PlayerLink player={{ id: p.id, name: p.name }} level={level} />
                 ) : (
@@ -71,7 +73,7 @@ export function CompareTable({
                     {r.label}
                   </th>
                   {r.cells.map((c, i) => (
-                    <Cell key={players[i].id} cell={c} />
+                    <Cell key={players[i].id} cell={c} bar={g.id === "percentiles" && r.id !== "pct-sample"} />
                   ))}
                 </tr>
               ))}
@@ -83,7 +85,7 @@ export function CompareTable({
   );
 }
 
-function Cell({ cell }: { cell: CompareCell | null }) {
+function Cell({ cell, bar = false }: { cell: CompareCell | null; bar?: boolean }) {
   if (!cell)
     return (
       <td className="numeric placeholder-value">
@@ -94,6 +96,12 @@ function Cell({ cell }: { cell: CompareCell | null }) {
     <td className={cell.best ? "numeric best" : "numeric"}>
       {cell.best ? <strong>{cell.text}</strong> : cell.text}
       {cell.best && <span className="sr-only"> (best)</span>}
+      {/* Same-level percentile as a bar beside the number (T-712); the number stays the reading. */}
+      {bar && cell.value !== null && (
+        <span className="pct-bar compare-pct-bar" aria-hidden="true">
+          <span style={{ width: `${Math.max(2, Math.min(100, cell.value))}%` }} />
+        </span>
+      )}
       {cell.detail && <span className="compare-detail">{cell.detail}</span>}
     </td>
   );

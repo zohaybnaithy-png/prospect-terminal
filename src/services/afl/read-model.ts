@@ -18,6 +18,7 @@ import type {
   AflTeam,
   AflBattingLine,
   AflPitchingLine,
+  AflMove,
 } from "./types";
 import { formatFixed, formatRate, inningsFromOuts, slashLine } from "./format";
 export * from "./format";
@@ -469,6 +470,8 @@ export interface AflPlayerProfile {
     team: AflTeam | null;
     organization: AflOrganization | null;
   })[];
+  /** This player's moves in the snapshot's season, newest first; null when moves are not available (T-801). */
+  moves: AflMove[] | null;
 }
 
 export function playerProfile(
@@ -571,7 +574,12 @@ export function playerProfile(
         ? (organizations.get(r.organizationId) ?? null)
         : null,
     }));
-  return { player, row, asOf: aflAsOf(s), windows, gameLog, rosterHistory };
+  const moves = s.moves
+    ? s.moves
+        .filter((m) => m.playerId === playerId)
+        .sort((a, b) => b.date.localeCompare(a.date) || (b.effectiveDate ?? "").localeCompare(a.effectiveDate ?? "") || a.id.localeCompare(b.id))
+    : null;
+  return { player, row, asOf: aflAsOf(s), windows, gameLog, rosterHistory, moves };
 }
 
 /** Teams and organizations that actually have players in the snapshot, for filter menus. */

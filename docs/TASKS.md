@@ -326,6 +326,31 @@ The compare page's "Add a player" box is the header typeahead limited to the com
 server-side (`addKey` → `resolveNameKey`) and redirected to the canonical `ids` URL. Pasting a profile link still
 works without JavaScript. Tests: compare 25/25, navigation e2e step (keyboard pick).
 
+### T-712 Visual polish without licensed imagery — `in-review` (branch `claude/t712-visual-polish`; owner asked 2026-12-14)
+Owner wants more visual "pop". Team logos and player headshots need written permission (club/MLB trademarks; MLBAM
+photo copyright; MLBPA group licensing for likeness) and the T-601 request promises "no logos", so this task uses
+**no logos, club colors, wordmarks or photos** of any kind (headshots are a question for the T-601 thread once MLB
+answers). Presentation only: no new statistics, no methodology change, every value from the existing snapshot/views.
+Start with a short audit of what already exists (profile percentiles, fingerprint, performance map, compare table)
+and extend that rather than duplicating it.
+- **Player marker:** an initials avatar (neutral gray/restrained teal, not derived from team colors) on profiles,
+  compare columns and the header typeahead; decorative (`aria-hidden`), name stays the accessible text.
+- **Badges/chips:** level, position (or role) and bats/throws as compact chips on profile headers and directory rows;
+  organization/team as a neutral text abbreviation chip.
+- **Percentile bars:** inline horizontal bars beside the percentile numbers that already exist (profile percentiles,
+  compare), same-level only; colour scale must pass contrast and not be the only signal (number stays visible).
+- **Sparklines:** a small rolling-window trend on profiles (and leaders/directory only if payload stays within ~5% of
+  the T-102 baseline), drawn from windows already in the snapshot; no new aggregation.
+- Keep the light, dense Savant/FanGraphs style (no gradients, glow, large cards); works at 375px and without
+  JavaScript (server-rendered SVG/CSS, not client-only charts).
+Acceptance: screenshots before/after at 1366px and 375px; axe 0 violations on changed routes; e2e for changed pages;
+client JS and directory page size measured against the baseline; qa-engineer review.
+Built (audit: profiles already had percentile bars and the full Trend chart, so those were not duplicated):
+initials avatar on the profile header, compare columns and typeahead suggestions; position and bats/throws chips in
+the profile context line (B/T moved out of the bio line); a server-rendered SVG sparkline of the 14-day Momentum
+timeline in the profile's Momentum panel (the model's own points, fixed ±100 scale, `role="img"` with a text summary);
+percentile bars beside the compare table's percentile numbers. Directory and leaders rows unchanged (no payload added).
+
 ## Milestone 5–6 — Data breadth and launch (owner-gated)
 
 ### T-501 Prior seasons ingestion — `needs-approval` (live ingestion + Neon capacity)
@@ -375,6 +400,16 @@ privacy, corrections and removal), in the sitemap and CDN-cached like `/data`; f
 Not done: per-player links to official MiLB.com profiles need the MLB person ID in the read model, which today keeps
 provider IDs inside `source_identities` (owner decision).
 ### T-602 Privacy notice + retention, error monitoring, production verification — `blocked` on T-601
+
+### T-801 Player moves (transactions) — `in-review` (owner chose it first 2026-12-14; rights: T-601; docs/NEWS-AND-TRACKING.md §1 A)
+Status: ingestion #91 (owner merge); profile display #92. Migration 0005 and the 2026 apply done on the Neon test branch
+2026-12-15 with owner approval (23,902 moves, 0 issues; replay unchanged). Next: add moves to `refresh:data`; org page and home lists.
+Ingest MLB Stats API transactions (promotions, assignments, injured list, releases) as a normalized record; show a
+"Moves" list on profiles, org pages and the home page. No article text.
+
+### T-802 Tracking data for tracked parks — `needs-approval` (rights + analytics sign-off; NEWS-AND-TRACKING.md §2)
+Per player-game tracking aggregates (exit velocity, launch angle, pitch velocity/spin) where the feed has them
+(Triple-A, most FSL, part of the AFL); raw values and level-relative percentiles only; "not tracked" elsewhere.
 
 ## Known bugs / debt (tracked here, fix through tasks above)
 

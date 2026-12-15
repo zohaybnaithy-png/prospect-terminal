@@ -256,6 +256,34 @@ export function PitchingGameLog({
   );
 }
 
+/** Moves as the provider reports them (T-801): date, type and the provider's one-line description. */
+export function MovesTable({ rows }: { rows: NonNullable<AflPlayerProfile["moves"]> }) {
+  return (
+    <DataTable
+      rows={rows}
+      rowKey={(r) => r.id}
+      caption="Player moves this season, newest first"
+      emptyMessage="No moves recorded for this player this season."
+      columns={[
+        {
+          key: "date",
+          label: "Date",
+          render: (r) => (
+            <time
+              dateTime={r.date}
+              title={r.effectiveDate && r.effectiveDate !== r.date ? `Effective ${shortDate(r.effectiveDate)}` : undefined}
+            >
+              {shortDate(r.date)}
+            </time>
+          ),
+        },
+        { key: "type", label: "Type", render: (r) => r.typeLabel },
+        { key: "move", label: "Move", render: (r) => r.description },
+      ]}
+    />
+  );
+}
+
 export function RosterHistoryTable({
   rows,
   level,

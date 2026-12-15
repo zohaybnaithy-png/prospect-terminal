@@ -49,6 +49,25 @@ export interface AflGame {
   venue: string | null;
   boxscoreComplete: boolean;
 }
+/**
+ * A dated player transaction (T-801, MLB Stats API): promotion, assignment, injured-list move, release. Club ids are
+ * set only for clubs stored in the database; the provider's club names are always kept for display.
+ */
+export interface AflMove {
+  id: string;
+  playerId: string;
+  date: string;
+  effectiveDate: string | null;
+  typeCode: string;
+  typeLabel: string;
+  description: string;
+  fromTeamId: string | null;
+  toTeamId: string | null;
+  fromOrganizationId: string | null;
+  toOrganizationId: string | null;
+  fromName: string | null;
+  toName: string | null;
+}
 /** Grouped source roster observations: participation evidence, not dated transactions. */
 export interface AflRosterStint {
   playerId: string;
@@ -86,6 +105,11 @@ export interface AflSnapshot {
   rosterStints: AflRosterStint[];
   batting: AflBattingLine[];
   pitching: AflPitchingLine[];
+  /**
+   * Moves of this snapshot's players in its season (T-801). Absent when moves are not available: the AFL, or a
+   * database without the player_moves table (migration 0005).
+   */
+  moves?: AflMove[];
   /** completed_at of the latest applied ingestion run for the provider, if any. */
   lastIngestedAt: string | null;
 }

@@ -114,6 +114,12 @@ export interface AnalyticsContext {
   scaleCache: Map<string, ScaleTable>;
   changeCache: Map<string, ChangeSnapshot>;
   momentumCache: Map<string, MomentumResult>;
+  /**
+   * Qualified Momentum scores per role × window × model (`qualifiedScores`): at most 18 small
+   * number arrays per snapshot. Shared by request contexts on purpose (views.ts requestContext):
+   * without it every profile recomputed Momentum for the whole level to rank one player.
+   */
+  qualifiedScoreCache: Map<string, number[]>;
 }
 
 export function createAnalyticsContext(
@@ -136,6 +142,7 @@ export function createAnalyticsContext(
     scaleCache: new Map(),
     changeCache: new Map(),
     momentumCache: new Map(),
+    qualifiedScoreCache: new Map(),
   };
 }
 
@@ -566,9 +573,7 @@ export function fingerprint(
     return { id: cat.id, label: cat.label, percentile: pct, metrics };
   });
   const own = momentum(ctx, playerId, role, window, modelId);
-  const scores = qualifiedMomentum(ctx, role, window, modelId).map(
-    (m) => m.score!,
-  );
+  const scores = qualifiedScores(ctx, role, window, modelId);
   return {
     role,
     populationSize: pop.qualified.length,
@@ -613,6 +618,26 @@ export function qualifiedMomentum(
     .sort()
     .map((id) => momentum(ctx, id, role, window, modelId))
     .filter((m) => isLeaderboardQualified(ctx, m));
+}
+
+/**
+ * The scores of `qualifiedMomentum`, in the same order, memoized per context (and shared with its
+ * request contexts). Momentum is deterministic for a snapshot, so the cached list is exactly what
+ * recomputing it would return.
+ */
+export function qualifiedScores(
+  ctx: AnalyticsContext,
+  role: Role,
+  window: MomentumWindow,
+  modelId: ModelId,
+): number[] {
+  const key = `${role}|${window}|${modelId}`;
+  let scores = ctx.qualifiedScoreCache.get(key);
+  if (!scores) {
+    scores = qualifiedMomentum(ctx, role, window, modelId).map((m) => m.score!);
+    ctx.qualifiedScoreCache.set(key, scores);
+  }
+  return scores;
 }
 
 export interface PlayerIdentity {

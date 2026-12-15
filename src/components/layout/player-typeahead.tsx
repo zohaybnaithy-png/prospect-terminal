@@ -1,4 +1,5 @@
 "use client";
+import { PlayerAvatar } from "@/components/ui/player-avatar";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { LEVEL_IDS, isLevelId, levelById, type LevelId } from "@/services/players/levels";
@@ -172,6 +173,7 @@ export function PlayerTypeahead({
               onMouseEnter={() => setActive(i)}
               onClick={() => pick(s)}
             >
+              <PlayerAvatar name={s.name} size="sm" />
               <span className="typeahead-name">{s.name}</span>
               <span className="typeahead-meta">{meta(s)}</span>
             </li>
