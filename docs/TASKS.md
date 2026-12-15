@@ -326,7 +326,7 @@ The compare page's "Add a player" box is the header typeahead limited to the com
 server-side (`addKey` → `resolveNameKey`) and redirected to the canonical `ids` URL. Pasting a profile link still
 works without JavaScript. Tests: compare 25/25, navigation e2e step (keyboard pick).
 
-### T-712 Visual polish without licensed imagery — `in-review` (branch `claude/t712-visual-polish`; owner asked 2026-12-14)
+### T-712 Visual polish without licensed imagery — `done` (PR #93, guarded merge 2026-12-14, owner-approved; staging `520b5a2` verified 33/33)
 Owner wants more visual "pop". Team logos and player headshots need written permission (club/MLB trademarks; MLBAM
 photo copyright; MLBPA group licensing for likeness) and the T-601 request promises "no logos", so this task uses
 **no logos, club colors, wordmarks or photos** of any kind (headshots are a question for the T-601 thread once MLB
