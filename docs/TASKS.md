@@ -401,7 +401,9 @@ Not done: per-player links to official MiLB.com profiles need the MLB person ID 
 provider IDs inside `source_identities` (owner decision).
 ### T-602 Privacy notice + retention, error monitoring, production verification — `blocked` on T-601
 
-### T-801 Player moves (transactions) — `needs-approval` (rights: T-601; docs/NEWS-AND-TRACKING.md §1 A)
+### T-801 Player moves (transactions) — `in-review` (owner chose it first 2026-12-14; rights: T-601; docs/NEWS-AND-TRACKING.md §1 A)
+Status: ingestion #91 (owner merge); profile display #92. Migration 0005 and the 2026 apply done on the Neon test branch
+2026-12-15 with owner approval (23,902 moves, 0 issues; replay unchanged). Next: add moves to `refresh:data`; org page and home lists.
 Ingest MLB Stats API transactions (promotions, assignments, injured list, releases) as a normalized record; show a
 "Moves" list on profiles, org pages and the home page. No article text.
 
