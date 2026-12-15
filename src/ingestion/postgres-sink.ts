@@ -32,6 +32,7 @@ const tables = {
   team: core.teams,
   player: core.players,
   game: core.games,
+  move: core.playerMoves,
 };
 class ApplyError extends Error {
   constructor(readonly code: string) {
@@ -703,6 +704,7 @@ export class PostgresIngestionSink implements IngestionSink {
           team: [] as Row[],
           player: [] as Row[],
           game: [] as Row[],
+          move: [] as Row[],
           organizationMembership: [] as Row[],
           teamMembership: [] as Row[],
           rosterObservation: [] as Row[],
@@ -824,6 +826,25 @@ export class PostgresIngestionSink implements IngestionSink {
                 });
                 break;
               }
+              case "move":
+                writes.move.push({
+                  id: internalId,
+                  playerId: resolve("player", r.player),
+                  seasonId: resolve("season", r.season),
+                  moveDate: r.date,
+                  effectiveDate: r.effectiveDate,
+                  resolutionDate: r.resolutionDate,
+                  typeCode: r.typeCode,
+                  typeLabel: r.typeLabel,
+                  description: r.description,
+                  fromTeamId: r.fromTeam ? resolve("team", r.fromTeam) : null,
+                  toTeamId: r.toTeam ? resolve("team", r.toTeam) : null,
+                  fromOrganizationId: r.fromOrganization ? resolve("organization", r.fromOrganization) : null,
+                  toOrganizationId: r.toOrganization ? resolve("organization", r.toOrganization) : null,
+                  fromName: r.fromName,
+                  toName: r.toName,
+                });
+                break;
             }
             continue;
           }
@@ -988,6 +1009,7 @@ export class PostgresIngestionSink implements IngestionSink {
           "team",
           "player",
           "game",
+          "move",
         ] as const)
           await write(kind, writes[kind], (rows) =>
             bulkUpsert(tx, tables[kind], ["id"], rows),

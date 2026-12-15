@@ -379,3 +379,87 @@ test("PostgreSQL season totals (D-030, T-503): apply, replay, correction, stale 
     await client.end();
   }
 });
+
+test("PostgreSQL player moves (T-801): apply, replay, correction in place, stale capture, unknown players", async (t) => {
+  const url = process.env.INGESTION_TEST_DATABASE_URL;
+  if (!url || !new URL(url).pathname.endsWith("/prospect_ingestion_test"))
+    throw new Error("Use the disposable prospect_ingestion_test database via INGESTION_TEST_DATABASE_URL");
+  const { SeasonTotalsStatsApiSource } = await import("../src/ingestion/sources/season-totals-stats-api");
+  const { MovesStatsApiSource } = await import("../src/ingestion/sources/moves-stats-api");
+  const { fakeTotalsFetch, hitter } = await import("./season-totals-support");
+  const { MLB_SOURCE_ID } = await import("../src/ingestion/sources/mlb-config");
+  const client = new Client({ connectionString: url });
+  await client.connect();
+  const sink = new PostgresIngestionSink(url);
+  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  const names: Record<number, string> = { 11: "Triple-A", 12: "Double-A", 13: "High-A", 14: "Single-A" };
+  const tx = (id: number, person: number, description: string) => ({
+    id, person: { id: person }, fromTeam: { id: 98001, name: "Fictional Club A" }, toTeam: { id: 98002, name: "Fictional Club B" },
+    date: "2026-06-01", effectiveDate: "2026-06-01", typeCode: "ASG", typeDesc: "Assigned", description,
+  });
+  const capture = async (at: string, rows: Record<string, unknown>[]) => {
+    const [knownPlayers, knownTeams, knownOrganizations] = await Promise.all(
+      (["player", "team", "organization"] as const).map((k) => sink.knownExternalIds(MLB_SOURCE_ID, k)),
+    );
+    const fetcher = (async (input: string | URL | Request) => {
+      const u = new URL(String(input));
+      const sport = u.pathname.match(/\/sports\/(\d+)$/);
+      if (sport) return json({ sports: [{ id: Number(sport[1]), name: names[Number(sport[1])] }] });
+      if (u.pathname.endsWith("/transactions")) return json({ transactions: u.searchParams.get("sportId") === "12" ? rows : [] });
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+    return new MovesStatsApiSource(
+      { season: 2026, startDate: "2026-06-01", endDate: "2026-06-30" },
+      { fetcher, sleep: async () => {}, clock: () => new Date(at), knownPlayers, knownTeams, knownOrganizations },
+    );
+  };
+  const moves = async () =>
+    (await client.query(
+      `SELECT m.id, si.external_id AS player, m.description, m.from_name, m.to_name, m.from_team_id
+         FROM player_moves m
+         JOIN source_identities si ON si.internal_id = m.player_id AND si.provider = 'mlb-stats-api' AND si.entity_kind = 'player'
+        ORDER BY si.external_id`,
+    )).rows as { id: string; player: string; description: string; from_name: string; to_name: string; from_team_id: string | null }[];
+  try {
+    // Stored players and the 2026 MiLB season, created the way production data is (season totals).
+    const seed = new SeasonTotalsStatsApiSource(
+      { season: 2026, scope: "milb" },
+      { fetcher: fakeTotalsFetch({ hitting: { 12: [hitter(9301), hitter(9302)] }, pitching: {} }), sleep: async () => {}, clock: () => new Date("2026-12-14T08:00:00Z") },
+    );
+    assert.equal((await ingest(seed, sink)).status, "applied");
+
+    await t.test("first apply writes moves of stored players only, clubs by name", async () => {
+      const r = await ingest(await capture("2026-12-14T10:00:00Z", [tx(990001, 9301, "Moved."), tx(990002, 9302, "Moved too."), tx(990003, 99999, "Unknown.")]), sink);
+      assert.equal(r.status, "applied");
+      const got = await moves();
+      assert.deepEqual(got.map((m) => [m.player, m.description, m.from_name, m.to_name, m.from_team_id]), [
+        ["9301", "Moved.", "Fictional Club A", "Fictional Club B", null],
+        ["9302", "Moved too.", "Fictional Club A", "Fictional Club B", null],
+      ]);
+      const ids = (await client.query("SELECT external_id FROM source_identities WHERE entity_kind = 'move' ORDER BY external_id")).rows.map((x) => x.external_id);
+      assert.deepEqual(ids, ["990001:9301", "990002:9302"], "provider transaction ids live only in source_identities");
+      assert.equal((await client.query("SELECT count(*)::int AS n FROM source_identities WHERE entity_kind = 'player' AND external_id = '99999'")).rows[0].n, 0, "no player invented");
+    });
+    await t.test("an identical replay changes nothing", async () => {
+      const r = await ingest(await capture("2026-12-14T11:00:00Z", [tx(990001, 9301, "Moved."), tx(990002, 9302, "Moved too.")]), sink);
+      assert.equal(r.status, "applied");
+      assert.equal(r.changed, 0);
+    });
+    await t.test("a corrected description updates the same row", async () => {
+      const before = (await moves()).find((m) => m.player === "9301")!.id;
+      const r = await ingest(await capture("2026-12-14T12:00:00Z", [tx(990001, 9301, "Moved (corrected)."), tx(990002, 9302, "Moved too.")]), sink);
+      assert.equal(r.status, "applied");
+      assert.equal(r.changed, 1);
+      const after = (await moves()).find((m) => m.player === "9301")!;
+      assert.deepEqual([after.id, after.description], [before, "Moved (corrected)."]);
+      assert.equal((await moves()).length, 2);
+    });
+    await t.test("an older capture is rejected and rolls back", async () => {
+      await assert.rejects(ingest(await capture("2026-12-14T09:00:00Z", [tx(990001, 9301, "Stale.")]), sink), /stale-snapshot/);
+      assert.equal((await moves()).find((m) => m.player === "9301")!.description, "Moved (corrected).");
+    });
+  } finally {
+    await sink.close();
+    await client.end();
+  }
+});

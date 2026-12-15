@@ -87,6 +87,15 @@ export function references(record: IngestionRecord): [EntityKind, string][] {
         ["team", record.team],
         ["game", record.game],
       ];
+    case "move":
+      return [
+        ["player", record.player],
+        ["season", record.season],
+        ...([record.fromTeam, record.toTeam].filter((t): t is string => t !== null).map((t) => ["team", t] as [EntityKind, string])),
+        ...([record.fromOrganization, record.toOrganization]
+          .filter((o): o is string => o !== null)
+          .map((o) => ["organization", o] as [EntityKind, string])),
+      ];
     case "battingSeason":
     case "pitchingSeason":
       return [
@@ -113,6 +122,7 @@ const priority: Record<IngestionRecord["kind"], number> = {
   gameLineSet: 12,
   battingSeason: 13,
   pitchingSeason: 14,
+  move: 15,
 };
 /** Any issue quarantines the entire batch on apply; no partially trusted snapshot is published. */
 export function buildPlan(

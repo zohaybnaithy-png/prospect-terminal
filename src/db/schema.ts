@@ -289,6 +289,40 @@ export const playerPitchingLevelSeasons = pgTable(
     uniqueIndex("pitching_level_season").on(t.playerId, t.seasonId, t.levelCode),
   ],
 );
+/**
+ * Player moves (T-801): MLB Stats API transactions for players the database knows. Team and organization columns
+ * are set only for clubs stored here; otherwise the provider's club name is kept in from_name / to_name. The
+ * provider transaction id lives only in source_identities (entity kind "move").
+ */
+export const playerMoves = pgTable(
+  "player_moves",
+  {
+    id: id(),
+    playerId: uuid("player_id")
+      .notNull()
+      .references(() => players.id),
+    seasonId: uuid("season_id")
+      .notNull()
+      .references(() => seasons.id),
+    moveDate: date("move_date").notNull(),
+    effectiveDate: date("effective_date"),
+    resolutionDate: date("resolution_date"),
+    typeCode: text("type_code").notNull(),
+    typeLabel: text("type_label").notNull(),
+    description: text("description").notNull(),
+    fromTeamId: uuid("from_team_id").references(() => teams.id),
+    toTeamId: uuid("to_team_id").references(() => teams.id),
+    fromOrganizationId: uuid("from_organization_id").references(() => organizations.id),
+    toOrganizationId: uuid("to_organization_id").references(() => organizations.id),
+    fromName: text("from_name"),
+    toName: text("to_name"),
+    ...timestamps(),
+  },
+  (t) => [
+    index("player_moves_player_date").on(t.playerId, t.moveDate),
+    index("player_moves_season_date").on(t.seasonId, t.moveDate),
+  ],
+);
 export const rankings = pgTable(
   "rankings",
   {
