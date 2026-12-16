@@ -377,7 +377,7 @@ Run in order, reporting after each step:
 1. Migration 0004 on the test branch (additive, two new tables).
 2. A read-only preview of every season: MiLB 2012–2019 and 2021, MLB 2013–2026.
 3. The apply, with explicit approval.
-### T-502 In-season automatic refresh — `in-review` (approved by the owner 2026-12-13; branch `claude/t502-refresh-redeploy`)
+### T-502 In-season automatic refresh — `done` (approved by the owner 2026-12-13; PR #84, merged 2026-12-14; inert until the owner adds the secrets)
 GitHub Actions schedule (10:20/16:20 UTC) → `refresh:data --apply` → Vercel deploy hook only when rows changed
 (`src/ingestion/refresh/redeploy.ts`, `scripts/refresh-redeploy.ts`, tests). Inert until the owner adds the secrets
 and variable in docs/DATA-REFRESH.md "Scheduled refresh on GitHub Actions". Owner merges (`.github/`).
@@ -402,7 +402,7 @@ provider IDs inside `source_identities` (owner decision).
 ### T-602 Privacy notice + retention, error monitoring, production verification — `blocked` on T-601
 
 ### T-801 Player moves (transactions) — `in-review` (owner chose it first 2026-12-14; rights: T-601; docs/NEWS-AND-TRACKING.md §1 A)
-Status: ingestion #91 (owner merge); profile display #92. Migration 0005 and the 2026 apply done on the Neon test branch
+Status: ingestion #91 (merged 2026-12-14); profile display #92 (merged 2026-12-15). Remaining parts below wait for the owner to mark them `ready`. Migration 0005 and the 2026 apply done on the Neon test branch
 2026-12-15 with owner approval (23,902 moves, 0 issues; replay unchanged). Next: add moves to `refresh:data`; org page and home lists.
 Ingest MLB Stats API transactions (promotions, assignments, injured list, releases) as a normalized record; show a
 "Moves" list on profiles, org pages and the home page. No article text.
