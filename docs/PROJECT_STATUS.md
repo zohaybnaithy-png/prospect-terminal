@@ -3,6 +3,7 @@
 Last updated: 2026-12-12. Read this first, then docs/TASKS.md.
 
 ## Current state
+- 2026-12-16 (nightly): status sync only. T-502 recorded `done` (#84 merged 2026-12-14; inert until the owner adds the secrets/deploy hook). T-801 parts 1–2 merged (#91, #92); its remaining parts (moves in `refresh:data`, org/home lists) wait for the owner. No `ready` tasks.
 - 2026-12-14: owner asked when team logos and player headshots can be used: not without written permission (trademarks, MLBAM photos, MLBPA likeness) and the T-601 request promises no logos; ask about headshots in the T-601 thread once MLB answers. Rights-free visual polish T-712 merged (#93, guarded, owner-approved); staging `520b5a2` verified 33/33 (`dpl_2aoPxLfXwtTfsyKN1qpZqasW5isj`). Reaches Production with the next staging → main release.
 - 2026-12-13: MLB licensing request (T-601): mlbamsponsorship@mlb.com bounced (rejects outside mail); resend to Licensing_PublishingDepartment@mlb.com and/or call 212-485-3444. Corrections contact published on /legal (#86). T-502 merged (#84): owner adds the secrets and deploy hook before the 2027 season.
 - 2026-12-13: owner approved past seasons (T-505) and 2027 auto-refresh (T-502). T-505 done: 114,001 season-total rows (MiLB 2012–2019, 2021; MLB 2013–2026) on the Neon test branch, one quarantined 2012 row. T-502 built in #84 (owner merges, then adds the secrets/deploy hook before the 2027 season).
