@@ -1,8 +1,9 @@
 # Project status
 
-Last updated: 2026-12-12. Read this first, then docs/TASKS.md.
+Last updated: 2026-12-18. Read this first, then docs/TASKS.md.
 
 ## Current state
+- 2026-12-18: release #97 (staging 09c2b85 → main 9b3d45f) merged by the owner: player moves on profiles (T-801 #91/#95, moves migrated + 2026 loaded on the Neon staging branch, 23,620 moves, 0 issues), T-712 polish, #88 profile speed-up. Production dpl_FfP768aKfYNkxkBzopoCrLmpSBZJ, verify-production 12/12, snapshot 8620f4568c69 (same as the verified staging build, moves included). Rollback target dpl_C8mSHPWBSFNmX5RUoPRTYCCZr6wL. main back-merged (#98, guarded).
 - 2026-12-16 (nightly): status sync only. T-502 recorded `done` (#84 merged 2026-12-14; inert until the owner adds the secrets/deploy hook). T-801 parts 1–2 merged (#91, #92); its remaining parts (moves in `refresh:data`, org/home lists) wait for the owner. No `ready` tasks.
 - 2026-12-14: owner asked when team logos and player headshots can be used: not without written permission (trademarks, MLBAM photos, MLBPA likeness) and the T-601 request promises no logos; ask about headshots in the T-601 thread once MLB answers. Rights-free visual polish T-712 merged (#93, guarded, owner-approved); staging `520b5a2` verified 33/33 (`dpl_2aoPxLfXwtTfsyKN1qpZqasW5isj`). Reaches Production with the next staging → main release.
 - 2026-12-13: MLB licensing request (T-601): mlbamsponsorship@mlb.com bounced (rejects outside mail); resend to Licensing_PublishingDepartment@mlb.com and/or call 212-485-3444. Corrections contact published on /legal (#86). T-502 merged (#84): owner adds the secrets and deploy hook before the 2027 season.
