@@ -433,3 +433,15 @@ test("playerProfile's row equals buildPlayerRows' season row for every player (T
     for (const p of s.players) assert.deepEqual(playerProfile(s, p.id)!.row, expected.get(p.id), `${name}: ${p.name}`);
   }
 });
+
+test("profile moves (T-801): this player's only, newest first; null when the snapshot has none", () => {
+  const base = snapshot();
+  assert.equal(playerProfile(base, HITTER)!.moves, null, "no moves array: not available");
+  const mv = (id: string, playerId: string, date: string, effectiveDate: string | null = date) => ({
+    id, playerId, date, effectiveDate, typeCode: "ASG", typeLabel: "Assigned", description: `Move ${id}.`,
+    fromTeamId: null, toTeamId: T1, fromOrganizationId: null, toOrganizationId: null, fromName: "Somewhere", toName: "Synthetic Saguaros",
+  });
+  const s = { ...base, moves: [mv("m1", HITTER, "2026-05-01"), mv("m2", PITCHER, "2026-06-01"), mv("m3", HITTER, "2026-07-01"), mv("m4", HITTER, "2026-07-01", "2026-06-28")] };
+  assert.deepEqual(playerProfile(s, HITTER)!.moves!.map((m) => m.id), ["m3", "m4", "m1"]);
+  assert.deepEqual(playerProfile({ ...base, moves: [] }, HITTER)!.moves, [], "empty: available, none recorded");
+});

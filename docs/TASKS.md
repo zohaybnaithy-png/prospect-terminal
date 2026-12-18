@@ -326,6 +326,31 @@ The compare page's "Add a player" box is the header typeahead limited to the com
 server-side (`addKey` → `resolveNameKey`) and redirected to the canonical `ids` URL. Pasting a profile link still
 works without JavaScript. Tests: compare 25/25, navigation e2e step (keyboard pick).
 
+### T-712 Visual polish without licensed imagery — `done` (PR #93, guarded merge 2026-12-14, owner-approved; staging `520b5a2` verified 33/33)
+Owner wants more visual "pop". Team logos and player headshots need written permission (club/MLB trademarks; MLBAM
+photo copyright; MLBPA group licensing for likeness) and the T-601 request promises "no logos", so this task uses
+**no logos, club colors, wordmarks or photos** of any kind (headshots are a question for the T-601 thread once MLB
+answers). Presentation only: no new statistics, no methodology change, every value from the existing snapshot/views.
+Start with a short audit of what already exists (profile percentiles, fingerprint, performance map, compare table)
+and extend that rather than duplicating it.
+- **Player marker:** an initials avatar (neutral gray/restrained teal, not derived from team colors) on profiles,
+  compare columns and the header typeahead; decorative (`aria-hidden`), name stays the accessible text.
+- **Badges/chips:** level, position (or role) and bats/throws as compact chips on profile headers and directory rows;
+  organization/team as a neutral text abbreviation chip.
+- **Percentile bars:** inline horizontal bars beside the percentile numbers that already exist (profile percentiles,
+  compare), same-level only; colour scale must pass contrast and not be the only signal (number stays visible).
+- **Sparklines:** a small rolling-window trend on profiles (and leaders/directory only if payload stays within ~5% of
+  the T-102 baseline), drawn from windows already in the snapshot; no new aggregation.
+- Keep the light, dense Savant/FanGraphs style (no gradients, glow, large cards); works at 375px and without
+  JavaScript (server-rendered SVG/CSS, not client-only charts).
+Acceptance: screenshots before/after at 1366px and 375px; axe 0 violations on changed routes; e2e for changed pages;
+client JS and directory page size measured against the baseline; qa-engineer review.
+Built (audit: profiles already had percentile bars and the full Trend chart, so those were not duplicated):
+initials avatar on the profile header, compare columns and typeahead suggestions; position and bats/throws chips in
+the profile context line (B/T moved out of the bio line); a server-rendered SVG sparkline of the 14-day Momentum
+timeline in the profile's Momentum panel (the model's own points, fixed ±100 scale, `role="img"` with a text summary);
+percentile bars beside the compare table's percentile numbers. Directory and leaders rows unchanged (no payload added).
+
 ## Milestone 5–6 — Data breadth and launch (owner-gated)
 
 ### T-501 Prior seasons ingestion — `needs-approval` (live ingestion + Neon capacity)
@@ -342,27 +367,49 @@ apply. Then: completeness check vs box scores (read-only), read-only preview, ap
 ### T-504 Season-totals completeness check — `done`
 `scripts/season-totals-check.ts` and `src/ingestion/season-totals-check.ts`, with unit tests. Six level-seasons (every
 level, 2012–2023) pass under the D-031 reconciliation rule; see `docs/reports/season-totals-completeness-2026.md`.
-### T-505 Season-totals load on the Neon test branch — `needs-approval` (owner runs; the agent has no database credential)
+### T-505 Season-totals load on the Neon test branch — `done` (owner approved 2026-12-13)
+Migration 0004 applied; read-only preview of every season (156k records; one issue); apply: MiLB 2012–2019, 2021 and
+MLB 2013–2026, 23 seasons, one transaction each, 114,001 rows written. 2012 MiLB applied with `--accept-quarantine`:
+one AAA pitching line (MLB person 529900) has no person record in the provider's 2012 data, so it is quarantined, not
+guessed. Re-preview of 2016 after the apply: 0 inserts, 0 updates (replay-safe). Reports in ~/pt-runs/totals-*.json.
+The site does not read these tables yet; the real Grade validation run (T-409) can now use them.
 Run in order, reporting after each step:
 1. Migration 0004 on the test branch (additive, two new tables).
 2. A read-only preview of every season: MiLB 2012–2019 and 2021, MLB 2013–2026.
 3. The apply, with explicit approval.
-### T-502 In-season automatic refresh — `needs-approval` (Vercel deploy hook + scheduler secret)
+### T-502 In-season automatic refresh — `done` (approved by the owner 2026-12-13; PR #84, merged 2026-12-14; inert until the owner adds the secrets)
+GitHub Actions schedule (10:20/16:20 UTC) → `refresh:data --apply` → Vercel deploy hook only when rows changed
+(`src/ingestion/refresh/redeploy.ts`, `scripts/refresh-redeploy.ts`, tests). Inert until the owner adds the secrets
+and variable in docs/DATA-REFRESH.md "Scheduled refresh on GitHub Actions". Owner merges (`.github/`).
 ### T-603 Promotion check staging → main — `done` (PR #57, merged 2026-12-07; staging `182d76e` verified 33/33; release PR #58 opened with its report)
 Read-only `scripts/promotion-check.ts` (+ support, tests) for RELEASE_CHECKLIST.md C: verifies the staging commit,
 fast-forward, merge halt, range notes (migration 0004 is not read by the site; the build guard needs
 `PT_DATA_SOURCE=snapshot` on Production), and lists owner-only items (env, protection, plan, approval, licensing).
 Never merges, deploys or reads environment variables. Recognizes D-033 (private Production accepted).
 ### T-601 Data licensing — `blocked` (legal decision; hard launch blocker)
+2026-12-13/14: the owner emailed the permission request (docs/LICENSING-OUTREACH.md §7, with the one-page overview and
+screenshots) to mlbamsponsorship@mlb.com, the address MLB.com's About page lists, but it bounced (550 5.4.1 recipient
+rejected: the inbox does not accept outside mail). Next: the same request to Licensing_PublishingDepartment@mlb.com,
+asking for routing, and/or a call to 212-485-3444. Follow up ~10 business days after a delivered email. Keep every
+reply in writing.
 ### T-604 Licence-readiness site changes — `done` (PR #73, merged by the owner 2026-12-12)
 Prepares the site for the MLBAM permission request (docs/LICENSING-OUTREACH.md §5): footer attribution to MLB Advanced
 Media and a non-affiliation notice on every page; `/legal` (data source, terms of use: no scraping/bulk reuse/betting,
 privacy, corrections and removal), in the sitemap and CDN-cached like `/data`; full birth dates shown only for players
-18 or older on the level's as-of date (age only for minors); a MiLB.com link. Owner items: publish a corrections
-contact (`CORRECTIONS_CONTACT`, src/lib/site-notices.ts) and replace the attribution wording with MLBAM's once agreed.
+18 or older on the level's as-of date (age only for minors); a MiLB.com link. Corrections contact published 2026-12-13 (owner's address, at the owner's request). Owner item left: replace the attribution wording with MLBAM's once agreed.
 Not done: per-player links to official MiLB.com profiles need the MLB person ID in the read model, which today keeps
 provider IDs inside `source_identities` (owner decision).
 ### T-602 Privacy notice + retention, error monitoring, production verification — `blocked` on T-601
+
+### T-801 Player moves (transactions) — `in-review` (owner chose it first 2026-12-14; rights: T-601; docs/NEWS-AND-TRACKING.md §1 A)
+Status: ingestion #91 (merged 2026-12-14); profile display #92 (merged 2026-12-15). Remaining parts below wait for the owner to mark them `ready`. Migration 0005 and the 2026 apply done on the Neon test branch
+2026-12-15 with owner approval (23,902 moves, 0 issues; replay unchanged). Next: add moves to `refresh:data`; org page and home lists.
+Ingest MLB Stats API transactions (promotions, assignments, injured list, releases) as a normalized record; show a
+"Moves" list on profiles, org pages and the home page. No article text.
+
+### T-802 Tracking data for tracked parks — `needs-approval` (rights + analytics sign-off; NEWS-AND-TRACKING.md §2)
+Per player-game tracking aggregates (exit velocity, launch angle, pitch velocity/spin) where the feed has them
+(Triple-A, most FSL, part of the AFL); raw values and level-relative percentiles only; "not tracked" elsewhere.
 
 ## Known bugs / debt (tracked here, fix through tasks above)
 

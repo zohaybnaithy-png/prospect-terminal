@@ -3,6 +3,11 @@
 Last updated: 2026-12-12. Read this first, then docs/TASKS.md.
 
 ## Current state
+- 2026-12-16 (nightly): status sync only. T-502 recorded `done` (#84 merged 2026-12-14; inert until the owner adds the secrets/deploy hook). T-801 parts 1–2 merged (#91, #92); its remaining parts (moves in `refresh:data`, org/home lists) wait for the owner. No `ready` tasks.
+- 2026-12-14: owner asked when team logos and player headshots can be used: not without written permission (trademarks, MLBAM photos, MLBPA likeness) and the T-601 request promises no logos; ask about headshots in the T-601 thread once MLB answers. Rights-free visual polish T-712 merged (#93, guarded, owner-approved); staging `520b5a2` verified 33/33 (`dpl_2aoPxLfXwtTfsyKN1qpZqasW5isj`). Reaches Production with the next staging → main release.
+- 2026-12-13: MLB licensing request (T-601): mlbamsponsorship@mlb.com bounced (rejects outside mail); resend to Licensing_PublishingDepartment@mlb.com and/or call 212-485-3444. Corrections contact published on /legal (#86). T-502 merged (#84): owner adds the secrets and deploy hook before the 2027 season.
+- 2026-12-13: owner approved past seasons (T-505) and 2027 auto-refresh (T-502). T-505 done: 114,001 season-total rows (MiLB 2012–2019, 2021; MLB 2013–2026) on the Neon test branch, one quarantined 2012 row. T-502 built in #84 (owner merges, then adds the secrets/deploy hook before the 2027 season).
+- 2026-12-13: release #81 (staging fe7406b → main a29ca22) merged by the owner; Production dpl_C8mSHPWBSFNmX5RUoPRTYCCZr6wL, verify-production 12/12 (rollback target dpl_8QHdD2BfnrjH3dEYfivHYBiq5vwr). main back-merged (#82, guarded). Quality sweep (375px, basic accessibility, keyboard, bad-value scan of ~90 pages): two findings, both /analytics/models, fixed in #83.
 - 2026-12-12: owner merged #72 (D-035 gate exceptions), #70 and #71. Guarded merges (no owner click): #74 org-page wording, #75 leaders Org column (T-710), #76 compare name search (T-711). Owner merged #73 (T-604 licence-readiness notices, /legal) and #79 (home spacing). All on staging; next release (staging → main) carries #69, #73–#79.
 - 2026-12-12: owner started MLB data-licensing outreach (T-601): research and plan in docs/LICENSING-OUTREACH.md (MLBAM is the rights holder for MiLB and AFL data too; routes: written MLBAM permission or a Sportradar licence). T-604 licence-readiness site changes in review.
 - 2026-12-12: Production `dpl_8QHdD2BfnrjH3dEYfivHYBiq5vwr` (main `b15f9f5`, release #68) checked with scripts/verify-production.ts: 12/12 (protection on before and after, health ready after one cold-start 503, all five levels, profile, noindex, robots). Rollback target: previous Production `dpl_AAdYqbkyNtk7oAwszCqTTQuuKJkB` (`906799a`).
@@ -47,6 +52,8 @@ Reading: directory pages are CDN hits; a profile's first render costs 0.2–1.1 
 then serves from the CDN at ~100 ms. Use these as the "before" numbers for T-103 and later performance work.
 
 ## Recent work
+- 2026-12-15: Player moves (T-801), which the owner chose first. Ingestion is #91 (owner merge) and profiles are #92. Migration 0005 and the 2026 apply were done on the Neon test branch with approval: 23,902 moves, 0 issues, and a replay changed nothing. Profiles show a "2026 moves" section; the AFL and databases without the table say "not available".
+- 2026-12-14: Uncached profiles about 2–3× faster: the level's qualified Momentum ranking is computed once per snapshot (#88; Preview first visit 0.26–0.32 s, was 0.35–1.0 s).
 - 2026-12-03: Owner accepted a private Production (D-033). Blockers: Vercel is not building branch pushes (staging 4993e2f unbuilt, merge halt set); then Production env (PT_DATA_SOURCE=snapshot, read-only DATABASE_URL) and the owner-merged staging → main PR. Read-only `scripts/promotion-check.ts` (T-603) reports it.
 - 2026-11-30: Grade calibration rule decided (D-032: ±5 points or the decile's 95% sampling interval), implemented; T-409 done. Synthetic verdict still "no Grade" (calibration for new test players). Real run waits for T-505.
 - 2026-11-30: Grade validation code (T-409): offline pipeline per GRADE-METHOD.md §6–§7 with the synthetic check (planted signal found, null finds nothing). Owner decision needed before the real run: the decile calibration criterion rejects a perfectly calibrated model ≈ 75–80% of the time at these test sizes (§11).
@@ -87,5 +94,5 @@ then serves from the CDN at ~100 ms. Use these as the "before" numbers for T-103
 
 ## Approvals needed from the owner (one consolidated list)
 1. Merge PRs the gate marks `needs-human` (sensitive paths); routine `ready` PRs merge via `npm run merge:staging`.
-2. Breakout detection: validated as approved and failed at every level (D-023); not built. Merge PR #45 (needs-human: package.json).
+2. Breakout detection: validated as approved and failed at every level (D-023); not built (PR #45 with its tooling merged 2026-11-28; nothing to merge).
 3. Standing: data licensing (T-601), analytics methodologies (T-403, T-404), prior-season ingestion (T-501), deploy hook for refresh (T-502).
